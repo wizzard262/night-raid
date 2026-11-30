@@ -22,13 +22,14 @@
   - A guard sees 45° either side of where he faces: anyone within 3 squares; runners or anyone lit within 8; lit squares within 14. Huts, crates and the dish block sight; the wire and the tower legs don't
   - A guard who hears a noise turns to look at once (so he may see you), then walks over to look and gives up after 2 turns
   - A guard who sees a man or a body shouts (others within 8 turn suspicious), then fires his rifle in his next turn: that's the alarm, unless he's silenced first. A guard also feels anyone right beside him at the start of his move
-  - Knife from behind (outside his cone) on a guard who isn't alerted: silent, sure. Otherwise 4+ on a die (Doyle 3+); a miss and he shouts
+  - Every roll can fail (Steve, 2026-11-30): a 1 always fails, nothing needs less than 2+ (`needOf` in rules.js)
+  - Knife from behind (outside his cone) on a guard who isn't alerted: silent, 2+. Otherwise 4+ on a die (Doyle 3+); a miss and he shouts
   - Silenced weapons: Welrod (Ashby, 4 squares, 4+, noise 2), Sten (Mackay, 5 squares, 3+, noise 4), De Lisle (Rees, 12 squares, 4+ up to 5 then 5+, noise 2). A miss leaves the target alerted
   - The dog walks behind its handler and smells anyone within 2 squares, any direction: it barks and the handler is alerted. The tower guard watches the searchlight's beam, which sweeps each guards' turn
   - Once the alarm is up, guards shoot (5+ kills) anyone they can see within 8 squares, and two men a turn come out of the barracks (six at most)
   - Bodies can be dragged (crawl only, the body one square behind)
   - Dawn (Steve, 2026-11-30): 20 rounds from 02:40, 8 minutes each; over the last 5 the guards see anyone 1 square further each round; not out by then and the mission fails (`DAWN_ROUND`, `dawnLight` in rules.js)
-  - Freeze (Steve, 2026-11-30): a man's whole turn; a guard who'd see him rolls 4+ (lit -1, within 2 squares -2, lying flat +1), once per guard per freeze; right beside him always (`spots`, `freezeNeed` in rules.js)
+  - Freeze (Steve, 2026-11-30): a man's whole turn; a guard who'd see him (or feels him beside him) rolls 4+ (lit -1, within 2 squares -2, lying flat +1, never below 2+), once per guard per freeze (`spots`, `frozenRoll`, `freezeNeed` in rules.js)
   - Every guard shows his alert level over his head: green – calm, amber ? suspicious, red ! alerted, dark red !! hunting
   - Binoculars (Steve, 2026-11-30): Ashby's action; guards within 10 squares show a ghost of their next move (`forecast` in rules.js plays the guards' turn on a copy of the game)
   - Tricks (Steve, 2026-11-30): throw a stone (6 squares, noise 3 where it lands); shoot out the lamp (darkens the yard); overwatch (a gunman fires at the first guard who steps into his view in the guards' turn)

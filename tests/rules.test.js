@@ -37,12 +37,13 @@ test("the wire only opens at the cut gap", () => {
   assert.ok(reach2.has("3,10"), "through the gap");
 });
 
-test("a knife from behind is silent and always works", () => {
+test("a knife from behind is silent and needs 2+", () => {
   const st = game();
   clearSquad(st, ["D"]);
   place(st, "D", 6, 11, "crawl"); // Sentry 1 is at 6,12 looking south: Doyle is behind him
   const t = Rules.actions(st, "D").knife.find(x => x.id === "1");
-  assert.ok(t && t.sure);
+  assert.ok(t && t.quiet && t.need === 2, "even Doyle's +1 can't beat a 1");
+  st.forceDice = [2];
   const res = Rules.knife(st, "D", "1");
   assert.ok(res.killed);
   assert.strictEqual(T.guard(st, "1").state, "dead");
@@ -60,7 +61,7 @@ test("a knife from the front needs a roll; a miss makes him shout", () => {
   place(st, "A", 6, 11);
   g.face = 270; // now facing Ashby (north)
   const t = Rules.actions(st, "A").knife.find(x => x.id === "1");
-  assert.ok(t && !t.sure && t.need === 4);
+  assert.ok(t && !t.quiet && t.need === 4);
   st.forceDice = [2];
   const res = Rules.knife(st, "A", "1");
   assert.ok(!res.killed);
@@ -156,6 +157,7 @@ test("a guard who sees a body is alerted", () => {
   const st = game();
   clearSquad(st, ["D"]);
   place(st, "D", 6, 11, "crawl");
+  st.forceDice = [6];
   Rules.knife(st, "D", "1");
   place(st, "D", 0, 13);
   const g2 = T.guard(st, "2");
@@ -179,6 +181,7 @@ test("dragging a body means crawling", () => {
   const st = game();
   clearSquad(st, ["D"]);
   place(st, "D", 6, 11, "crawl");
+  st.forceDice = [6];
   Rules.knife(st, "D", "1");
   assert.ok(Rules.drag(st, "D"));
   assert.ok(!Rules.setPace(st, "D", "run"));
@@ -191,6 +194,7 @@ test("a dragged body follows one square behind", () => {
   const st = game();
   clearSquad(st, ["D"]);
   place(st, "D", 6, 11, "crawl");
+  st.forceDice = [6];
   Rules.knife(st, "D", "1");
   st.squad.forEach(m => { m.moved = false; });
   Rules.drag(st, "D");
@@ -424,7 +428,7 @@ test("freezing: a good roll spots him", () => {
   assert.strictEqual(g.state, "alerted");
 });
 
-test("freezing: easier to spot close up or lit, harder lying flat; right beside him he's always found", () => {
+test("freezing: easier to spot close up or lit, harder lying flat; even right beside him a 1 misses him", () => {
   const st = game();
   st.lampOn = false; // no lamp light in the way of the sums
   clearSquad(st, ["D"]);
@@ -435,9 +439,16 @@ test("freezing: easier to spot close up or lit, harder lying flat; right beside 
   place(st, "D", 12, 6);
   assert.strictEqual(Rules.freezeNeed(st, g, T.man(st, "D")), 3, "two squares off");
   place(st, "D", 13, 6);
+  assert.strictEqual(Rules.freezeNeed(st, g, T.man(st, "D")), 3, "right beside him, lying flat: 3+");
+  st.forceDice = [2];
+  T.lookAround(st, g);
+  assert.strictEqual(g.state, "calm", "a 2 misses him");
+  T.man(st, "D").pace = "sneak";
+  T.man(st, "D").frozenRolls = {};
+  assert.strictEqual(Rules.freezeNeed(st, g, T.man(st, "D")), 2, "crouched beside him: 2+");
   st.forceDice = [1];
   T.lookAround(st, g);
-  assert.strictEqual(g.state, "alerted", "right beside him");
+  assert.strictEqual(g.state, "calm", "a 1 always fails");
 });
 
 test("freezing in the lamp light is riskier", () => {
@@ -518,6 +529,35 @@ test("who would hear a noise, without changing anything", () => {
   const before = JSON.stringify(st.guards);
   assert.ok(Rules.hearers(st, 6, 10, 2).includes("Sentry 1"));
   assert.strictEqual(JSON.stringify(st.guards), before);
+});
+
+test("a knife from behind that rolls a 1: he struggles and shouts", () => {
+  const st = game();
+  clearSquad(st, ["D"]);
+  place(st, "D", 6, 11, "crawl");
+  st.forceDice = [1];
+  const res = Rules.knife(st, "D", "1");
+  assert.ok(!res.killed);
+  assert.strictEqual(T.guard(st, "1").state, "alerted");
+});
+
+test("a frozen man right behind a guard: when the guard feels for him he rolls too", () => {
+  const st = game();
+  clearSquad(st, ["D"]);
+  place(st, "D", 6, 11, "crawl"); // right behind Sentry 1 at 6,12
+  Rules.freeze(st, "D");
+  st.forceDice = [1, 1, 1, 1, 1, 1, 1, 1];
+  Rules.endTurn(st);
+  assert.notStrictEqual(T.guard(st, "1").state, "alerted", "a 1: he didn't feel him");
+});
+
+test("no roll ever needs less than 2", () => {
+  const st = game();
+  clearSquad(st, ["D", "M"]);
+  place(st, "D", 6, 11, "crawl");
+  place(st, "M", 5, 11, "crawl");
+  Rules.actions(st, "D").knife.forEach(t => assert.ok(t.need >= 2));
+  Rules.actions(st, "M").shoot.forEach(t => assert.ok(t.need >= 2));
 });
 
 // ---- run ----

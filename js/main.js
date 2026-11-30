@@ -1,7 +1,7 @@
 // Night Raid: start-up, the bottom bar, the menu on a man, clicks, keys and the turn flow.
 // Layout (Steve, 2026-11-30, like Hedgerow): the board fills the screen, the bars are along the bottom,
 // and every order is on a menu that pops up beside the man you click.
-const VERSION = 9;
+const VERSION = 10;
 
 var Game = (function () {
   const D = DATA;
@@ -95,7 +95,7 @@ var Game = (function () {
       case "alert": Board.flash("! Spotted", e.c, e.r, "#e15c44", e.tower); Sound.play("shout"); break;
       case "bark": Board.flash("Woof!", e.c, e.r, "#e15c44"); Sound.play("bark"); break;
       case "alarm": banner("ALARM!", true); Sound.play("alarm"); break;
-      case "knife": Board.flash(e.silent ? "Silent kill (sure)" : rolled(e, "kill"), e.c, e.r, "#8fc76f"); Sound.play("knife"); break;
+      case "knife": Board.flash(rolled(e, e.silent ? "silent kill" : "kill"), e.c, e.r, "#8fc76f"); Sound.play("knife"); break;
       case "shot": Sound.play(e.weapon); break;
       case "kill": Board.flash(e.roll ? rolled(e, "down") : "Down", e.c, e.r, "#8fc76f"); break;
       case "miss": Board.flash(e.need ? rolled(e, "miss") : "Miss", e.c, e.r, "#e9b13c"); Sound.play("miss"); break;
@@ -242,7 +242,7 @@ var Game = (function () {
         // a guard 3 or more squares off: the base chance; closer is worse, right beside him is certain
         let need = D.FREEZE_SPOT + (m.pace === "crawl" ? 1 : 0) - (Rules.isLit(st, m.c, m.r) ? 1 : 0);
         need = Math.max(2, Math.min(6, need));
-        acts.push(["freeze", "✋ Freeze", `his whole turn. A guard who looks his way: ${Rules.chance(need)}% to spot him, ${Rules.chance(need - 2)}% within 2 squares, 100% right beside him`]);
+        acts.push(["freeze", "✋ Freeze", `his whole turn. A guard who looks his way: ${Rules.chance(need)}% to spot him, ${Rules.chance(Math.max(2, need - 2))}% within 2 squares or right beside him`]);
       }
       if (a.overwatch) acts.push(["overwatch", "👁️ Overwatch", `shoots the first guard who steps into view: ${Rules.chance(w.hit)}% to kill` + (w.farHit ? ` (${Rules.chance(w.farHit)}% beyond ${w.farFrom} squares)` : "") + `; a miss alerts him`]);
       if (a.stone) acts.push(["stone", "🪨 Throw a stone", "lures guards to where it lands"]);
@@ -269,8 +269,8 @@ var Game = (function () {
   // Odds for a knife or a shot at a target: the chance it works, what a failure means, who would hear it
   function oddsText(m, t, kind) {
     if (kind === "knife") {
-      if (t.sure) return "100% silent kill (from behind)";
       const p = Rules.chance(t.need);
+      if (t.quiet) return `${p}% silent kill from behind (needs ${t.need}+), ${100 - p}% he struggles and shouts`;
       return `${p}% kill (needs ${t.need}+), ${100 - p}% he fights you off and shouts` + heardSuffix(m, D.SCUFFLE, t.name);
     }
     const w = D.weapons[m.weapon];

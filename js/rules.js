@@ -290,14 +290,18 @@ var Rules = (function () {
     if (isLit(st, m.c, m.r)) need -= 1;
     if (dist(eye(g), centre(m.c, m.r)) <= D.FREEZE_CLOSE + 0.5) need -= 2;
     if (m.pace === "crawl") need += 1;
-    return Math.max(2, Math.min(6, need));
+    return needOf(need);
   }
 
   // Does guard g spot man m now? A frozen man gets a roll, once a guard for each freeze, unless he's right beside him
   function spots(st, g, m) {
     if (!canSee(st, g, m.c, m.r, { run: m.pace === "run" && !m.frozen })) return false;
     if (!m.frozen) return true;
-    if (!g.tower && cheb(g, m) <= 1) return true;
+    return frozenRoll(st, g, m);
+  }
+
+  // A guard's roll to spot a frozen man, once a guard for each freeze
+  function frozenRoll(st, g, m) {
     const done = m.frozenRolls[g.id];
     if (done !== undefined) return done;
     const need = freezeNeed(st, g, m);
@@ -512,16 +516,21 @@ var Rules = (function () {
   const canAct = (st, m) => !!m && m.alive && !m.acted && st.phase === "commandos" && !st.over;
 
   // Who a man could knife from where he stands
+  // Every roll can fail: a 1 always does (Steve, 2026-11-30)
+  const needOf = n => Math.max(2, Math.min(6, n));
+
+  // Who a man could knife from where he stands. From behind a guard who isn't alerted: silent, 2+ (a 1 fails and
+  // he struggles); otherwise 4+ (Doyle 3+)
   function knifeTargets(st, m) {
     const list = [];
-    const need = D.KNIFE_FRONT - (m.knife || 0);
+    const front = needOf(D.KNIFE_FRONT - (m.knife || 0));
     living(st).forEach(g => {
       if (g.tower || cheb(g, m) > 1) return;
       const behind = angDiff(angleTo(eye(g), centre(m.c, m.r)), g.face) > D.SIGHT_HALF;
-      const sure = behind && g.state !== "alerted" && !st.alarm;
-      list.push({ id: g.id, name: g.name, sure, need, behind });
+      const quiet = behind && g.state !== "alerted" && !st.alarm;
+      list.push({ id: g.id, name: g.name, quiet, need: quiet ? needOf(D.KNIFE_BEHIND - (m.knife || 0)) : front, behind });
     });
-    if (st.dog.alive && cheb(st.dog, m) <= 1) list.push({ id: "dog", name: "the dog", sure: false, need, behind: false });
+    if (st.dog.alive && cheb(st.dog, m) <= 1) list.push({ id: "dog", name: "the dog", quiet: false, need: front, behind: false });
     return list;
   }
 
@@ -534,7 +543,7 @@ var Rules = (function () {
     living(st).forEach(g => {
       const d = dist(from, eye(g));
       if (d > w.range + 0.5 || !los(from, eye(g))) return;
-      const need = (w.farFrom && d > w.farFrom + 0.5) ? w.farHit : w.hit;
+      const need = needOf((w.farFrom && d > w.farFrom + 0.5) ? w.farHit : w.hit);
       list.push({ id: g.id, name: g.name, need, range: Math.round(d) });
     });
     if (st.dog.alive) {
@@ -609,15 +618,15 @@ var Rules = (function () {
     m.acted = true;
     const victim = targetId === "dog" ? st.dog : guard(st, targetId);
     m.face = angleTo(centre(m.c, m.r), centre(victim.c, victim.r));
-    if (t.sure) {
+    const die = roll(st);
+    if (t.quiet && die >= t.need) {
       killGuard(st, victim);
-      say(st, m.name + " knifes " + t.name + " from behind. Not a sound.", "good");
-      event(st, { type: "knife", c: victim.c, r: victim.r, silent: true });
+      say(st, m.name + " rolls " + die + " (needs " + t.need + ") and knifes " + t.name + " from behind. Not a sound.", "good");
+      event(st, { type: "knife", c: victim.c, r: victim.r, silent: true, roll: die, need: t.need });
       bodiesCheck(st);
       checkEnd(st);
-      return { ok: true, killed: true, roll: null };
+      return { ok: true, killed: true, roll: die };
     }
-    const die = roll(st);
     if (die >= t.need) {
       if (targetId === "dog") killDog(st); else killGuard(st, victim);
       say(st, m.name + " rolls " + die + " and knifes " + t.name + ". A short scuffle.", "good");
@@ -773,7 +782,7 @@ var Rules = (function () {
       m.overwatch = false;
       const w = D.weapons[m.weapon];
       const d = dist(centre(m.c, m.r), eye(g));
-      const need = (w.farFrom && d > w.farFrom + 0.5) ? w.farHit : w.hit;
+      const need = needOf((w.farFrom && d > w.farFrom + 0.5) ? w.farHit : w.hit);
       const die = roll(st);
       const p = centre(m.c, m.r);
       m.face = angleTo(p, eye(g));
@@ -1041,7 +1050,7 @@ var Rules = (function () {
     if (g.tower) return;
 
     // someone right beside him: he feels it
-    const near = st.squad.find(m => m.alive && cheb(g, m) <= 1);
+    const near = st.squad.find(m => m.alive && cheb(g, m) <= 1 && (!m.frozen || frozenRoll(st, g, m)));
     if (near) { alert(st, g, near.c, near.r, near.name + " right beside him"); return; }
 
     if (g.state === "suspicious") investigate(st, g);

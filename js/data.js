@@ -83,7 +83,7 @@ var DATA = {
 
   // ---- Freezing (Steve, 2026-11-30) ----
   // A frozen man spends his whole turn still. A guard who would see him rolls instead: he spots him on FREEZE_SPOT+,
-  // one less if the man is lit, two less within FREEZE_CLOSE squares, one more if he's lying flat. Right beside: always.
+  // one less if the man is lit, two less within FREEZE_CLOSE squares (right beside him too), one more if he's lying flat.
   FREEZE_SPOT: 4,
   FREEZE_CLOSE: 2,
 
@@ -96,7 +96,9 @@ var DATA = {
   LAMP_NOISE: 2,     // the lamp's glass breaking
 
   // ---- Fighting ----
+  KNIFE_BEHIND: 2,   // a knife from behind on a guard who isn't alerted: silent, needs this (a 1 always fails)
   KNIFE_FRONT: 4,    // a knife from the front, or on a guard who is alerted, needs this on a die
+  // Every roll can fail (Steve, 2026-11-30): a 1 always fails, so nothing needs less than 2
   ENEMY_HIT: 5,      // a guard's rifle shot kills on this
   ENEMY_RANGE: 8,
 

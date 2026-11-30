@@ -95,3 +95,12 @@ Each of Steve's prompts about the game, in short, and what was done.
 - The menu now gives the odds on every choice: knife (100% from behind, or e.g. 50% kill / 50% he fights you off and shouts), each shot (kill %, else he's alerted, the range, and who else would hear it), the lamp, freeze (spotted % at range, within 2 squares, and 100% right beside him), overwatch (kill %), taking the papers (who would hear the safe door). The move tip says 100% seen / heard / smelled where it's certain
 - Every roll now floats up over the board as it happens: "Rolled 5, needed 4+: kill", for knives, shots, the lamp, overwatch, freeze spotting rolls, and the guards' rifle shots (which weren't shown before); the log has the same numbers
 - Tests: 42 rule tests pass (4 new); screenshots 10
+
+## 14. Nothing is 100% (v10)
+
+- Steve: should anything be 100%? Not a knife kill; maybe not a guard right next to us if we lie down. Every move should be a risk we can take. He picked: a 1 always fails, like Hedgerow
+- Every roll needs at least 2+ (`needOf` in rules.js): a 1 always fails
+- Knife from behind a guard who isn't alerted: 2+ (83%), silent; on a 1 he struggles and shouts. From the front: 4+ (Doyle 3+) as before
+- Freeze: no more sure find right beside him. Within 2 squares (beside him included) a guard needs 2+ (83%), 3+ (67%) if the man is lying flat; a guard who feels someone beside him at the start of his move rolls for a frozen man too
+- Being seen or heard while moving stays certain: the hover tip shows it before you click
+- Tests: 45 rule tests pass (3 new); screenshots 11
