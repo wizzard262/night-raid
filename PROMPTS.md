@@ -26,3 +26,12 @@ Each of Steve's prompts about the game, in short, and what was done.
 - Briefing screen, end screen with a rating (Ghosts, Quiet, Loud), sounds made in code, a log of what happened
 - Tests: 23 rule tests, including 200 games of random moves (nobody inside walls, no two men on one square)
 - Assumptions: every number (ranges, dice, how far guards walk, reinforcements) is a first guess to tune once Steve has played; the papers are taken standing at the HQ door; the charge goes off when you're clear; the searchlight sweeps 14° each guards' turn
+
+## 5. More realistic figures, bases and scenery: show options
+
+- Steve: can you show me some more accurate figures on bases for the game, more realistic than in Hedgerow? Same for the scenery, ground and so on; show options
+- `tools/looks.html`: three turning pictures, each with a Close up and a Game camera button
+  - Figures: A now, B simple sculpt (jointed, posed), C painted miniature (M35 helmet, jackboots, pouches, Kar98k; Denison smock, cap comforter, blackened face, webbing, silenced Sten), D as C but 1.4 times bigger
+  - Bases: 1 black round with a rim in the side's colour, 2 flocked round with tufts, 3 square scenic mud, 4 no base with a faint ring
+  - Ground and scenery: A now, B wargames table (flocked mat, wooden barrack hut, wooden posts, layered pines, crates), C realistic (muddy gravel with puddles, brick and plaster HQ with sandbags, concrete posts with concertina wire, pines and a birch, oil drums)
+- Nothing in the game changed yet: waiting for Steve's picks
