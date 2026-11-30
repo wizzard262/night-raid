@@ -161,3 +161,14 @@ Each of Steve's prompts about the game, in short, and what was done.
 - **Bing-bongs gone**: no more tones for suspicious, spotted, unseen rolls or deaths (a death is the thud as he lands); overwatch is a bolt being worked; the alarm is a rising and falling siren wail instead of a two-tone beep
 - Assumed: the timer beeps when the charge is set stay (they're a timer)
 - Tests: 53 rule tests and 9 pointer tests pass; screenshots 18 (18-huh-and-achtung, 18-tracers: a De Lisle shot and a Sten burst in flight)
+
+## 22. Guards react the moment something happens (v18)
+
+- Steve: guards can't wait for their turn to react; we must see them react immediately (alert status, noise and turn) as soon as an event occurs
+- The rules already had guards react at once, but the screen showed it at the wrong moment: a guard turned and got his "?" the instant you clicked, before your man had even walked there, and his "Huh?" only came once the man had stopped
+- Now every order is shown in stages (`checkpoint` in rules.js keeps the game at each moment; `playOrder` in main.js plays them):
+  - **Walking**: your man walks up to the square where a guard notices him, stops; then the guard says "Huh?" (or shouts "Achtung!"), turns and his alert icon changes; then the man walks on
+  - **Stone**: it flies and lands first; then the guards who hear it turn and say "Huh?"
+  - **Shot** and **knife**: the tracer or the lunge first; then the target falls and anyone who heard it reacts
+- While an order plays out the other orders wait (the tip says "Watch the guards…"); the man's menu comes back afterwards if it was open
+- Tests: 57 rule tests pass (4 new); 9 pointer tests pass; screenshots 19 (19-guard-reacts-mid-walk: Sentry 1 stays calm until Ashby reaches him, then "Huh?")

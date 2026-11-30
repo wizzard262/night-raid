@@ -1,7 +1,7 @@
 // Night Raid: start-up, the bottom bar, the menu on a man, clicks, keys and the turn flow.
 // Layout (Steve, 2026-11-30, like Hedgerow): the board fills the screen, the bars are along the bottom,
 // and every order is on a menu in the top left corner, with a thin pointer to the man you click.
-const VERSION = 17;
+const VERSION = 18;
 
 var Game = (function () {
   const D = DATA;
@@ -36,6 +36,8 @@ var Game = (function () {
     hoverCell = null;
     evDone = st.events.length;
     eventLimit = Infinity;
+    // the rules keep a step wherever something happens, so the guards react on screen there and then
+    st.recordSteps = true;
     busy = false;
     closeMenu();
     $("endScreen").hidden = true;
@@ -69,8 +71,27 @@ var Game = (function () {
   // After anything changes: redraw the board, the bars and the menu
   // =====================================================================
   function afterChange() {
+    // something happened in stages (a man walking into view, a stone in the air, a shot): show it stage by stage
+    if (st.steps && st.steps.length) {
+      playOrder();
+      return;
+    }
     Board.sync(st);
     refresh();
+  }
+
+  // Show an order's stages one after another, then the end result; no other orders until it's done
+  function playOrder() {
+    const steps = st.steps;
+    st.steps = [];
+    const reopen = menuOpen;
+    busy = true;
+    playSteps(steps, 0, () => {
+      busy = false;
+      refresh();
+      // his menu again if it was open
+      if (reopen) openMenu();
+    });
   }
 
   function refresh() {
@@ -574,7 +595,7 @@ var Game = (function () {
           (opts.ghosts.length ? ' <span class="good">Blue ghosts: where the guards will go next, if your men stay put.</span>' : ""));
       }
     } else if (m && m.alive && !st.over) {
-      tip(busy ? "The guards are moving." : `<b>${m.name}</b> has moved. Click another man, or <b>End turn</b>.`);
+      tip(busy ? (st.phase === "guards" ? "The guards are moving." : "Watch the guards…") : `<b>${m.name}</b> has moved. Click another man, or <b>End turn</b>.`);
     } else tip("");
     Board.setOverlay(opts);
   }
@@ -700,12 +721,13 @@ var Game = (function () {
       const steps = st.steps;
       st.steps = [];
       // then the board shows the guards one at a time
-      playGuardSteps(steps, 0, guardsDone);
+      playSteps(steps, 0, guardsDone);
     }, 600);
   }
 
-  // Show one guard's go: the board as he left it, and what he set off; then the next guard
-  function playGuardSteps(steps, i, done) {
+  // Show one step (a guard's go, or a moment in an order): the board as it was then, and what had happened by then;
+  // then the next step
+  function playSteps(steps, i, done) {
     // all shown: the board as the turn ends (the searchlight, men from the barracks)
     if (i >= steps.length) {
       eventLimit = Infinity;
@@ -719,7 +741,7 @@ var Game = (function () {
     Board.sync(step.snap);
     refresh();
     // once he has stopped and his events have played, the next guard
-    waitUntilStill(() => playGuardSteps(steps, i + 1, done));
+    waitUntilStill(() => playSteps(steps, i + 1, done));
   }
 
   // The guards have all moved: your turn again

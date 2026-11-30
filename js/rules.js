@@ -516,6 +516,11 @@ var Rules = (function () {
     const body = m.dragging ? st.bodies.find(b => b.id === m.dragging) : null;
     if (body) body.path = [];
     let spotted = false;
+    // for the page: he walks in stages, stopping wherever a guard reacts, so the reaction shows there and then
+    const firstSeq = m.moveSeq;
+    let stages = 0;
+    if (st.recordSteps && !st.steps) st.steps = [];
+    let stageFrom = 0;
     // while he moves, each guard who could see him rolls once to spot him
     st.moving = m.id;
     m.moveRolls = {};
@@ -531,12 +536,37 @@ var Rules = (function () {
         body.r = pr;
         body.path.push([pc, pr]);
       }
-      if (afterStep(st, m) && !st.alarm) { spotted = true; break; }
+      // the game as he steps onto the square, before anyone notices (only kept if someone does)
+      const eventsBefore = st.events.length;
+      const before = st.recordSteps && !body ? snapshot(st) : null;
+      const seen = afterStep(st, m) && !st.alarm;
+      // a guard reacted on this square (anything more than his footsteps): two stages here, so on screen he walks
+      // up to the square first, and only then does the guard react
+      const reacted = st.events.slice(eventsBefore).some(e => e.type !== "noise");
+      if (reacted && before) {
+        stages++;
+        const stagePath = walked.slice(stageFrom);
+        const stageSeq = firstSeq + stages;
+        // he walks to here
+        const me = before.squad.find(x => x.id === m.id);
+        me.path = stagePath;
+        me.moveSeq = stageSeq;
+        st.steps.push({ events: eventsBefore, snap: before });
+        // then the guard reacts (he stays put)
+        checkpoint(st, snap => {
+          const still = snap.squad.find(x => x.id === m.id);
+          still.path = [];
+          still.moveSeq = stageSeq;
+        });
+        stageFrom = walked.length;
+      }
+      if (seen) { spotted = true; break; }
     }
     st.moving = null;
     m.moved = true;
-    m.path = walked;
-    m.moveSeq++;
+    // the rest of his walk after the last stage (all of it, if nobody reacted)
+    m.path = walked.slice(stageFrom);
+    m.moveSeq = firstSeq + stages + 1;
     if (body) body.moveSeq++;
     if (spotted) say(st, m.name + " is spotted and freezes.", "bad");
     checkEnd(st);
@@ -664,6 +694,7 @@ var Rules = (function () {
       if (targetId === "dog") killDog(st); else killGuard(st, victim);
       say(st, m.name + " rolls " + die + " and knifes " + t.name + ". A short scuffle.", "good");
       event(st, { type: "knife", c: victim.c, r: victim.r, fc: m.c, fr: m.r, silent: false, roll: die, need: t.need });
+      checkpoint(st);
       const p = centre(m.c, m.r);
       noise(st, p.x, p.y, D.SCUFFLE, "a scuffle");
       bodiesCheck(st);
@@ -672,6 +703,7 @@ var Rules = (function () {
     }
     say(st, m.name + " rolls " + die + " (needs " + t.need + "). " + t.name + " fights him off!", "bad");
     event(st, { type: "miss", c: victim.c, r: victim.r, fc: m.c, fr: m.r, knife: true, roll: die, need: t.need });
+    checkpoint(st);
     if (targetId === "dog") bark(st, m); else alert(st, victim, m.c, m.r, m.name);
     return { ok: true, killed: false, roll: die };
   }
@@ -691,6 +723,7 @@ var Rules = (function () {
     const die = roll(st);
     const p = centre(m.c, m.r);
     event(st, { type: "shot", weapon: m.weapon, c: m.c, r: m.r, tc: Math.floor(vp.x), tr: Math.floor(vp.y) });
+    checkpoint(st);
     if (die >= t.need) {
       if (targetId === "dog") killDog(st); else killGuard(st, victim);
       say(st, m.name + " fires the " + w.name + ": " + die + ", " + t.name + " drops.", "good");
@@ -714,6 +747,7 @@ var Rules = (function () {
     const lc = Math.floor(D.lamp.x), lr = Math.floor(D.lamp.y);
     m.face = angleTo(p, D.lamp);
     event(st, { type: "shot", weapon: m.weapon, c: m.c, r: m.r, tc: lc, tr: lr });
+    checkpoint(st);
     if (die < t.need) {
       say(st, m.name + " fires at the lamp: " + die + " (needs " + t.need + "). Missed.", "bad");
       event(st, { type: "miss", c: lc, r: lr, roll: die, need: t.need });
@@ -770,6 +804,7 @@ var Rules = (function () {
     m.face = angleTo(centre(m.c, m.r), centre(c, r));
     say(st, m.name + " throws a stone.", "info");
     event(st, { type: "stone", c, r, fc: m.c, fr: m.r });
+    checkpoint(st);
     const p = centre(c, r);
     noise(st, p.x, p.y, D.STONE_NOISE, "a stone clatter");
     checkEnd(st);
@@ -1143,6 +1178,7 @@ var Rules = (function () {
     const copy = JSON.parse(JSON.stringify(Object.assign({}, st, { rand: null, events: [], log: [] })));
     copy.rand = () => 0.5;
     copy.forceDice = [];
+    copy.recordSteps = false;
     endTurn(copy);
     const from = centre(st.spy.c, st.spy.r);
     return st.guards
@@ -1158,11 +1194,22 @@ var Rules = (function () {
     return JSON.parse(JSON.stringify(Object.assign({}, st, { rand: null, events: [], log: [], steps: [] })));
   }
 
+  // Keep the game as it is now as a step for the page to show, if the page asked for steps (st.recordSteps).
+  // The page shows each step in turn, so a guard reacts on screen the moment something happens, not all at once.
+  // "adjust" can change the copy (a man part-way along his walk).
+  function checkpoint(st, adjust) {
+    if (!st.recordSteps) return;
+    if (!st.steps) st.steps = [];
+    const snap = snapshot(st);
+    if (adjust) adjust(snap);
+    st.steps.push({ events: st.events.length, snap });
+  }
+
   // The guards' turn. With opts.steps, it also keeps st.steps: the game after each guard who did something,
   // and how many events had happened by then, so the page can show them one at a time
   function endTurn(st, opts) {
     if (st.over || st.phase !== "commandos") return false;
-    const keepSteps = !!(opts && opts.steps);
+    const keepSteps = !!(opts && opts.steps) || !!st.recordSteps;
     st.steps = [];
     st.phase = "guards";
     st.dog.path = [];

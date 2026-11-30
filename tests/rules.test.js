@@ -652,6 +652,67 @@ test("without asking for steps, the guards' turn keeps none", () => {
   assert.strictEqual(st.steps.length, 0);
 });
 
+test("a guard reacts mid-walk: the walk is kept in stages, stopping where he reacts", () => {
+  const st = game();
+  st.recordSteps = true;
+  clearSquad(st, ["A"]);
+  place(st, "A", 6, 7, "sneak"); // Sentry 1 at 6,12 looks south; Ashby sneaks up behind him
+  const seq = T.man(st, "A").moveSeq;
+  st.forceDice = [1, 1, 1, 1];  // he hears but never spots him
+  Rules.moveCommando(st, "A", 6, 11);
+  assert.ok(st.steps.length >= 2, "he walks up, then Sentry 1 hears him");
+  // first he walks up to the square, and the guard hasn't noticed yet
+  const walk = st.steps[0];
+  const me = walk.snap.squad.find(m => m.id === "A");
+  const last = me.path[me.path.length - 1];
+  assert.deepStrictEqual([me.c, me.r], last, "he stands where this stage's walk ends");
+  assert.ok(me.moveSeq > seq, "a new walk on screen");
+  assert.strictEqual(walk.snap.guards.find(g => g.id === "1").state, "calm", "not heard yet");
+  // then the guard reacts, with him standing still
+  const react = st.steps[1];
+  assert.ok(react.snap.guards.find(g => g.id === "1").state !== "calm", "now he reacts");
+  assert.deepStrictEqual(react.snap.squad.find(m => m.id === "A").path, []);
+  assert.ok(react.events > walk.events, "his reaction's events come with it");
+  // the rest of the walk is a later walk
+  const end = T.man(st, "A");
+  assert.ok(end.moveSeq > me.moveSeq);
+  assert.deepStrictEqual([end.c, end.r], [6, 11]);
+});
+
+test("a stone is kept in the air first: the guard only turns after it lands", () => {
+  const st = game();
+  st.recordSteps = true;
+  clearSquad(st, ["D"]);
+  place(st, "D", 8, 8, "crawl");
+  const g = T.guard(st, "3");
+  g.c = 11; g.r = 6;
+  Rules.throwStone(st, "D", 12, 7);
+  assert.strictEqual(st.steps.length, 1);
+  assert.strictEqual(st.steps[0].snap.guards.find(x => x.id === "3").state, "calm", "not yet: the stone is in the air");
+  assert.strictEqual(g.state, "suspicious", "then he hears it");
+});
+
+test("a shot is kept in flight first: the target falls after it", () => {
+  const st = game();
+  st.recordSteps = true;
+  clearSquad(st, ["R"]);
+  place(st, "R", 6, 6, "crawl");
+  const t = Rules.actions(st, "R").shoot.find(x => x.id === "1");
+  assert.ok(t, "Sentry 1 in range");
+  st.forceDice = [6];
+  Rules.shoot(st, "R", "1");
+  assert.strictEqual(st.steps[0].snap.guards.find(x => x.id === "1").state !== "dead", true, "still standing while it flies");
+  assert.strictEqual(T.guard(st, "1").state, "dead");
+});
+
+test("without recordSteps, orders keep no steps", () => {
+  const st = game();
+  clearSquad(st, ["D"]);
+  place(st, "D", 8, 8, "crawl");
+  Rules.throwStone(st, "D", 12, 7);
+  assert.ok(!st.steps || st.steps.length === 0);
+});
+
 // ---- run ----
 const only = process.argv[2] || "";
 let pass = 0, fail = 0;
