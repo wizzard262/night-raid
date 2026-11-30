@@ -1,5 +1,5 @@
 // Night Raid: the 3D models (three.js r128). Steve's picks from tools/looks.html (2026-11-30):
-// figures C (painted miniatures at true scale), bases 2 (flocked round, a rim in the side's colour),
+// figures C (painted miniatures at true scale), bases 2 (flocked round, a ring in the side's colour: guards red, commandos blue since v16),
 // scenery B (a wargames table: flocked mat with dirt paths and tufts, wooden barrack huts, wooden posts
 // with sagging barbed wire, layered pines, wooden crates).
 var Models = (function () {
@@ -349,27 +349,38 @@ var Models = (function () {
     return g;
   }
 
-  // A flocked round base, the size of a square, with a thin rim in the side's colour
+  // A flocked round base, the size of a square, with a bold glowing ring in the side's colour
+  // (Steve, 2026-11-30, v16: guards red, commandos blue, so you can tell them apart at a glance)
+  const SIDE_RING = { de: 0xe0442e, uk: 0x3f8fe8 };
   const baseCache = {};
   function base(side) {
     const t = textures();
-    const team = side === "de" ? 0x9aa1a6 : 0x8fc76f;
+    const team = SIDE_RING[side] || SIDE_RING.uk;
     const g = new THREE.Group();
     if (!baseCache.mats) {
-      baseCache.mats = [std(0x2a2419), std(0xffffff, 1, { map: t.baseFlock }), std(0x2a2419)];
+      baseCache.top = std(0xffffff, 1, { map: t.baseFlock });
+      baseCache.under = std(0x2a2419);
       baseCache.geo = new THREE.CylinderGeometry(0.3, 0.32, 0.05, 28);
+      baseCache.ring = new THREE.TorusGeometry(0.305, 0.026, 8, 40);
       baseCache.tuft = new THREE.ConeGeometry(0.012, 0.1, 4);
       baseCache.tuftMat = std(0x9a9a4a);
       baseCache.stone = new THREE.DodecahedronGeometry(0.03);
       baseCache.stoneMat = std(0x77746c);
+      baseCache.mats = {};
     }
-    g.add(mesh(baseCache.geo, baseCache.mats, 0, 0.025, 0));
+    // the side's colour, glowing a little so it shows at night: the base's edge and a ring round its top
+    if (!baseCache.mats[side]) {
+      const glow = std(team, 0.5, { emissive: team, emissiveIntensity: 0.55 });
+      baseCache.mats[side] = { edge: [glow, baseCache.top, baseCache.under], ring: glow };
+    }
+    const mats = baseCache.mats[side];
+    g.add(mesh(baseCache.geo, mats.edge, 0, 0.025, 0));
     const s = Math.floor(rnd() * 1000);
     [[0.2, 0.1], [-0.18, -0.13]].forEach(([x, z], i) => {
       for (let k = 0; k < 4; k++) g.add(mesh(baseCache.tuft, baseCache.tuftMat, x + ((s + k * 7) % 5 - 2) * 0.01, 0.09, z + ((s + k * 3) % 5 - 2) * 0.01, { rx: (k - 1.5) * 0.25, rz: (i - 0.5) * 0.4, shadow: false }));
     });
     g.add(mesh(baseCache.stone, baseCache.stoneMat, -0.16, 0.06, 0.17, { shadow: false }));
-    g.add(mesh(new THREE.TorusGeometry(0.31, 0.008, 6, 36), std(team, 0.5, { emissive: team, emissiveIntensity: 0.3 }), 0, 0.006, 0, { rx: PI / 2, shadow: false }));
+    g.add(mesh(baseCache.ring, mats.ring, 0, 0.05, 0, { rx: PI / 2, shadow: false }));
     return g;
   }
 

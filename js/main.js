@@ -1,7 +1,7 @@
 // Night Raid: start-up, the bottom bar, the menu on a man, clicks, keys and the turn flow.
 // Layout (Steve, 2026-11-30, like Hedgerow): the board fills the screen, the bars are along the bottom,
 // and every order is on a menu in the top left corner, with a thin pointer to the man you click.
-const VERSION = 15;
+const VERSION = 16;
 
 var Game = (function () {
   const D = DATA;

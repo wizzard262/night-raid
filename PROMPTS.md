@@ -144,3 +144,10 @@ Each of Steve's prompts about the game, in short, and what was done.
 - The menu just says what to do, with Cancel; the list of targets has moved into the bubbles
 - Changed: with only one target, picking the weapon no longer fires at once; it shows his bubble first (click it, or press **Enter**). Assumed this is wanted, since Steve asked to see the odds beside each target when picking a weapon
 - Tests: 53 rule tests and 9 pointer tests pass (5 new); screenshots 16
+
+## 20. Red bases for guards, blue for commandos (v16)
+
+- Steve: it needs to be clearer who the guards and commandos are; give one a red ring on the base, the other blue
+- Every guard's base now has a bold, softly glowing **red** ring and edge; every commando's is **blue** (the thin grey and green rims were too faint at night)
+- Assumed: guards red (the enemy), commandos blue; the letter and number badges stay as they were
+- Tests: 53 rule tests and 9 pointer tests pass; screenshots 17
