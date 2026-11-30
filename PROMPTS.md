@@ -70,3 +70,9 @@ Each of Steve's prompts about the game, in short, and what was done.
 - Also: the briefing card now centres safely however tall it is
 - Tests: 31 rule tests pass (3 new); screenshots 06 from a visible browser
 - Assumptions: 20 rounds, 5 of them lightening, 8 minutes a round; the ideas not picked (sentries checking in, stealing a uniform, weather) are kept on the to-do list
+
+## 10. Every guard shows his alert level (v6)
+
+- Steve: what levels of alert do the guards have? Then: show the alert level icon above each guard
+- Every guard now has an icon over his head, in the camp alert box's colours: green – calm, amber ? suspicious, red ! alerted, dark red !! hunting (the alarm is up)
+- Tests: 31 rule tests pass; screenshots 07

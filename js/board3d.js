@@ -368,7 +368,8 @@ var Board = (function () {
   function icon(kind) {
     if (!icons[kind]) {
       const look = {
-        suspicious: ["?", "#e9b13c"], alerted: ["!", "#e15c44"], hunting: ["!", "#e15c44"]
+        // every guard shows his alert level (Steve, 2026-11-30), in the camp alert box's colours
+        calm: ["–", "#8fc76f"], suspicious: ["?", "#e9b13c"], alerted: ["!", "#e15c44"], hunting: ["!!", "#b8321f"]
       }[kind];
       icons[kind] = look;
     }
@@ -472,7 +473,7 @@ var Board = (function () {
       setModel(e, "de", (g.state === "alerted" || g.state === "hunting") ? "aim" : "guard");
       if (!g.tower) routeEnt(e, g);
       e.face = g.face;
-      setIcon(e, g.state === "calm" ? null : g.state, 1.7);
+      setIcon(e, g.state, 1.7);
     });
 
     // the dog
