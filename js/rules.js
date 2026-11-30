@@ -129,7 +129,7 @@ var Rules = (function () {
       })),
       dog: { c: D.dogStart[0], r: D.dogStart[1], alive: true, path: [], moveSeq: 0, barkedTick: -1 },
       squad: D.squad.map(m => ({
-        id: m.id, name: m.name, role: m.role, weapon: m.weapon, knife: m.knife || 0, charge: !!m.charge,
+        id: m.id, name: m.name, role: m.role, weapon: m.weapon, knife: m.knife || 0, charge: !!m.charge, binoculars: !!m.binoculars,
         c: m.c, r: m.r, pace: "sneak", moved: false, acted: false, alive: true,
         dragging: null, overwatch: false, frozen: false, frozenRolls: {}, path: [], moveSeq: 0, face: 0
       }))
@@ -537,7 +537,7 @@ var Rules = (function () {
   // Everything the man can do now, for the page's buttons
   function actions(st, id) {
     const m = man(st, id);
-    const none = { knife: [], shoot: [], papers: false, charge: false, drag: null, drop: false, can: false, stone: false, overwatch: false, freeze: false };
+    const none = { knife: [], shoot: [], papers: false, charge: false, drag: null, drop: false, can: false, stone: false, overwatch: false, freeze: false, binoculars: false };
     if (!m || !m.alive || st.over || st.phase !== "commandos") return none;
     const act = canAct(st, m);
     const atDoor = m.c === D.hqDoor[0] && m.r === D.hqDoor[1];
@@ -554,7 +554,8 @@ var Rules = (function () {
       drop: !!m.dragging,
       stone: act,
       overwatch: act && !!m.weapon,
-      freeze: act && !m.moved && !m.dragging
+      freeze: act && !m.moved && !m.dragging,
+      binoculars: act && m.binoculars
     };
   }
 
@@ -1061,6 +1062,35 @@ var Rules = (function () {
     if (n) say(st, n + " more men run out of the barracks.", "bad");
   }
 
+  // Binoculars: the leader spends his action looking; for the rest of this turn the page shows where the guards
+  // near him will go next (Rules.forecast)
+  function binoculars(st, id) {
+    const m = man(st, id);
+    if (!actions(st, id).binoculars) return false;
+    m.acted = true;
+    st.spy = { round: st.round, c: m.c, r: m.r };
+    say(st, m.name + " studies the camp through his binoculars.", "info");
+    event(st, { type: "binoculars", c: m.c, r: m.r });
+    return true;
+  }
+
+  // Where each guard within binocular range would walk and face in the guards' turn, if the squad stays as it is now.
+  // A copy of the game is played on; the real one doesn't change. [] unless the binoculars were used this turn.
+  function forecast(st) {
+    if (!st.spy || st.spy.round !== st.round || st.phase !== "commandos" || st.over) return [];
+    const copy = JSON.parse(JSON.stringify(Object.assign({}, st, { rand: null, events: [], log: [] })));
+    copy.rand = () => 0.5;
+    copy.forceDice = [];
+    endTurn(copy);
+    const from = centre(st.spy.c, st.spy.r);
+    return st.guards
+      .filter(g => g.state !== "dead" && !g.tower && dist(from, centre(g.c, g.r)) <= D.BINOCULAR_RANGE + 0.5)
+      .map(g => {
+        const next = copy.guards.find(x => x.id === g.id);
+        return { id: g.id, name: g.name, from: [g.c, g.r], path: next.path.slice(), c: next.c, r: next.r, face: next.face, dead: next.state === "dead" };
+      });
+  }
+
   function endTurn(st) {
     if (st.over || st.phase !== "commandos") return false;
     st.phase = "guards";
@@ -1142,7 +1172,7 @@ var Rules = (function () {
   return {
     D, key, newGame, reachable, pathFrom, previewMove, setPace, moveCommando, actions,
     knife, shoot, takePapers, setCharge, drag, drop, endTurn,
-    throwStone, stoneCells, previewStone, overwatch, dawnLight, clock, freeze, freezeNeed,
+    throwStone, stoneCells, previewStone, overwatch, dawnLight, clock, freeze, freezeNeed, binoculars, forecast,
     canSee, inBeam, inLamp, isLit, blocksSight, blocksMove, isOutside, eye, alertLevel,
     angleTo, centre,
     _test: { alert, lookAround, bodiesCheck, noise, guard, man }

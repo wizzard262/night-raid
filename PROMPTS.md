@@ -82,3 +82,9 @@ Each of Steve's prompts about the game, in short, and what was done.
 - Steve: when a guard is suspicious and may turn to see us, can we freeze in position and hope he can't see us as we're not moving? It mustn't always work: there must be some risk. He picked: a Freeze order with a dice roll
 - **Freeze** (on the man's menu, before he moves): it takes his whole turn, no move and no action. Until his next turn, a guard who would see him rolls instead: he spots him on 4+, one easier if the man is lit, two easier within 2 squares, one harder if he's lying flat (crawl pace); right beside him he's always found. One roll per guard per freeze. The log gives each roll; "Unseen" floats over him when it misses
 - Tests: 36 rule tests pass (5 new); screenshots 08
+
+## 12. Binoculars (v8)
+
+- Steve: can we add binoculars, what would they do? He picked: see the guards' next move
+- **Binoculars** (Ashby's action, on his menu): for the rest of the turn, every guard within 10 squares of where he looked shows a blue ghost: the path he'll walk, where he'll end up, which way he'll face and his sight cone from there. It's worked out by playing the guards' turn on a copy of the game, so it changes as your men move ("if your men stay put")
+- Tests: 38 rule tests pass (2 new, and the random games use them too); screenshots 09

@@ -46,7 +46,7 @@ var DATA = {
 
   // ---- The squad ----
   squad: [
-    { id: "A", name: "Capt. Ashby", role: "Leader", weapon: "welrod", c: 1, r: 9 },
+    { id: "A", name: "Capt. Ashby", role: "Leader", weapon: "welrod", binoculars: true, c: 1, r: 9 },
     { id: "D", name: "Cpl. Doyle", role: "Knife man", weapon: null, knife: 1, c: 1, r: 10 },
     { id: "M", name: "Spr. Mackay", role: "Sapper", weapon: "sten", charge: true, c: 1, r: 11 },
     { id: "R", name: "Pte. Rees", role: "Marksman", weapon: "delisle", c: 1, r: 12 }
@@ -86,6 +86,9 @@ var DATA = {
   // one less if the man is lit, two less within FREEZE_CLOSE squares, one more if he's lying flat. Right beside: always.
   FREEZE_SPOT: 4,
   FREEZE_CLOSE: 2,
+
+  // ---- Binoculars (Steve, 2026-11-30): the leader looks, and sees where the guards near him will go next ----
+  BINOCULAR_RANGE: 10,
 
   // ---- Tricks (Steve, 2026-11-30) ----
   STONE_RANGE: 6,    // squares a man can throw a stone

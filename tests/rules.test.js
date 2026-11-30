@@ -283,6 +283,7 @@ test("two hundred games of random moves run without errors and end sensibly", ()
         if (a.stone && rnd() < 0.15) { const cells = Rules.stoneCells(st, m); const c = pick(cells); Rules.throwStone(st, m.id, c[0], c[1]); }
         if (a.overwatch && rnd() < 0.2) Rules.overwatch(st, m.id);
         if (a.freeze && rnd() < 0.1) Rules.freeze(st, m.id);
+        if (a.binoculars && rnd() < 0.2) { Rules.binoculars(st, m.id); Rules.forecast(st); }
         if (a.papers) Rules.takePapers(st, m.id);
         if (a.charge) Rules.setCharge(st, m.id);
       });
@@ -455,6 +456,28 @@ test("a frozen man thaws when his next turn starts", () => {
   Rules.endTurn(st);
   const r = T.man(st, "R");
   assert.ok(!r.frozen && !r.moved && !r.acted);
+});
+
+test("binoculars: only the leader has them, and they use his action", () => {
+  const st = game();
+  assert.ok(!Rules.binoculars(st, "D"), "Doyle has none");
+  assert.ok(Rules.binoculars(st, "A"));
+  assert.ok(T.man(st, "A").acted);
+  assert.ok(!Rules.binoculars(st, "A"), "once a turn");
+});
+
+test("binoculars show where the guards near him will go next, without changing the game", () => {
+  const st = game();
+  assert.deepStrictEqual(Rules.forecast(st), [], "nothing until he looks");
+  Rules.binoculars(st, "A"); // Ashby at 1,9
+  const before = JSON.stringify(Object.assign({}, st, { rand: null }));
+  const f = Rules.forecast(st);
+  assert.strictEqual(JSON.stringify(Object.assign({}, st, { rand: null })), before, "the real game is untouched");
+  const s1 = f.find(x => x.id === "1");
+  assert.deepStrictEqual([s1.c, s1.r], [6, 14], "Sentry 1 will walk two squares south");
+  assert.ok(!f.some(x => x.id === "4"), "the dog handler at 18,14 is out of range");
+  Rules.endTurn(st);
+  assert.deepStrictEqual(Rules.forecast(st), [], "gone next turn");
 });
 
 // ---- run ----

@@ -30,6 +30,7 @@
   - Dawn (Steve, 2026-11-30): 20 rounds from 02:40, 8 minutes each; over the last 5 the guards see anyone 1 square further each round; not out by then and the mission fails (`DAWN_ROUND`, `dawnLight` in rules.js)
   - Freeze (Steve, 2026-11-30): a man's whole turn; a guard who'd see him rolls 4+ (lit -1, within 2 squares -2, lying flat +1), once per guard per freeze; right beside him always (`spots`, `freezeNeed` in rules.js)
   - Every guard shows his alert level over his head: green – calm, amber ? suspicious, red ! alerted, dark red !! hunting
+  - Binoculars (Steve, 2026-11-30): Ashby's action; guards within 10 squares show a ghost of their next move (`forecast` in rules.js plays the guards' turn on a copy of the game)
   - Tricks (Steve, 2026-11-30): throw a stone (6 squares, noise 3 where it lands); shoot out the lamp (darkens the yard); overwatch (a gunman fires at the first guard who steps into his view in the guards' turn)
   - Once the alarm is up the guards hunt by leads (`st.leads`: last seen or heard), not by knowing where everyone is
   - Win: papers carried by a living man, charge set, every living man outside the wire. Rated Ghosts (no alarm, nobody lost), Quiet (no alarm) or Loud. Lose: everyone dead, or the sapper dead before the charge is set

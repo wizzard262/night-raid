@@ -1,7 +1,7 @@
 // Night Raid: start-up, the bottom bar, the menu on a man, clicks, keys and the turn flow.
 // Layout (Steve, 2026-11-30, like Hedgerow): the board fills the screen, the bars are along the bottom,
 // and every order is on a menu that pops up beside the man you click.
-const VERSION = 7;
+const VERSION = 8;
 
 var Game = (function () {
   const D = DATA;
@@ -105,6 +105,7 @@ var Game = (function () {
       case "lampout": Board.flash("Lamp out", e.c, e.r, "#8fc76f"); Sound.play("glass"); break;
       case "overwatch": Board.flash("Overwatch", e.c, e.r, "#e9b13c"); Sound.play("watch"); break;
       case "freeze": Board.flash("Frozen", e.c, e.r, "#84c0e2"); break;
+      case "binoculars": Board.flash("Watching the camp", e.c, e.r, "#84c0e2"); break;
       case "unseen": Board.flash("Unseen", e.c, e.r, "#8fc76f"); Sound.play("suspicious"); break;
     }
   }
@@ -232,6 +233,7 @@ var Game = (function () {
       const acts = [];
       if (a.knife.length) acts.push(["knife", "🗡️ Knife", a.knife.length === 1 ? cap(a.knife[0].name) + (a.knife[0].sure ? ": sure, silent" : ": " + a.knife[0].need + "+") : a.knife.length + " in reach"]);
       if (a.shoot.length) acts.push(["shoot", "🎯 " + w.name, a.shoot.length + " in range"]);
+      if (a.binoculars) acts.push(["binoculars", "🔭 Binoculars", "see where the guards within " + D.BINOCULAR_RANGE + " squares will go next"]);
       if (a.freeze) acts.push(["freeze", "✋ Freeze", "his whole turn: a guard who'd see him rolls " + Math.max(2, D.FREEZE_SPOT + (m.pace === "crawl" ? 1 : 0)) + "+ to spot him (easier close up or lit)"]);
       if (a.overwatch) acts.push(["overwatch", "👁️ Overwatch", "shoots the first guard who steps into view"]);
       if (a.stone) acts.push(["stone", "🪨 Throw a stone", "lures guards to where it lands"]);
@@ -277,6 +279,8 @@ var Game = (function () {
     const m = man(selected);
     const opts = {};
     if (m && m.alive) opts.selected = { c: m.c, r: m.r };
+    // binoculars used this turn: ghosts of the guards' next move (worked out again as your men move)
+    if (!busy) opts.ghosts = Rules.forecast(st);
 
     // picking where to throw a stone: amber squares, and who would hear it land
     if (mode === "stone" && m) {
@@ -320,7 +324,8 @@ var Game = (function () {
         if (!p.seen.length && !p.heard.length && !p.smelled) bits.push('<span class="good">Nobody should notice.</span>');
         tip(bits.join(" "), opts.danger ? "bad" : (p.heard.length ? "warn" : ""));
       } else {
-        tip(`<b>${m.name}</b>: hover over a green square to see who would see or hear him, then click to go. Click a man for his orders.`);
+        tip(`<b>${m.name}</b>: hover over a green square to see who would see or hear him, then click to go. Click a man for his orders.` +
+          (opts.ghosts.length ? ' <span class="good">Blue ghosts: where the guards will go next, if your men stay put.</span>' : ""));
       }
     } else if (m && m.alive && !st.over) {
       tip(busy ? "The guards are moving." : `<b>${m.name}</b> has moved. Click another man, or <b>End turn</b>.`);
@@ -369,6 +374,7 @@ var Game = (function () {
     if (id === "stone") { mode = "stone"; closeMenu(); refresh(); return; }
     if (id === "overwatch") Rules.overwatch(st, selected);
     if (id === "freeze") Rules.freeze(st, selected);
+    if (id === "binoculars") Rules.binoculars(st, selected);
     if (id === "papers") Rules.takePapers(st, selected);
     if (id === "charge") Rules.setCharge(st, selected);
     if (id === "drag") Rules.drag(st, selected);

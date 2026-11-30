@@ -593,6 +593,17 @@ var Board = (function () {
         overlay.add(flatDisc(n + 0.44, COL.noise, 0.07, wx(c), wz(r), 0.055));
       }
     }
+    // binoculars: a ghost of each guard where he'll be after his move, his path, and his sight from there
+    (o.ghosts || []).forEach(gh => {
+      if (gh.path.length) dashedPath([gh.from].concat(gh.path), COL.noise, 0.09, overlay);
+      overlay.add(flatShape(conePts(gh.c + 0.5, gh.r + 0.5, gh.face, D.SIGHT_HALF, D.MID + 0.5), COL.noise, 0.1, 0.05));
+      overlay.add(flatRing(0.3, 0.42, COL.noise, 0.9, wx(gh.c), wz(gh.r), 0.08));
+      overlay.add(flatDisc(0.3, COL.noise, 0.25, wx(gh.c), wz(gh.r), 0.075));
+      // a little arrow for which way he'll face
+      const rad = gh.face * Math.PI / 180;
+      const tip = flatShape([[gh.c + 0.5 + Math.cos(rad) * 0.6, gh.r + 0.5 + Math.sin(rad) * 0.6], [gh.c + 0.5 + Math.cos(rad + 2.5) * 0.3, gh.r + 0.5 + Math.sin(rad + 2.5) * 0.3], [gh.c + 0.5 + Math.cos(rad - 2.5) * 0.3, gh.r + 0.5 + Math.sin(rad - 2.5) * 0.3]], COL.noise, 0.9, 0.085);
+      overlay.add(tip);
+    });
     if (o.selected) {
       overlay.add(flatRing(0.4, 0.48, 0xffffff, 1, wx(o.selected.c), wz(o.selected.r), 0.07));
     }
