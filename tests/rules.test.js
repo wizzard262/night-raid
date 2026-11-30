@@ -78,10 +78,11 @@ test("the knife man's +1 makes a front knife 3+", () => {
   assert.ok(res.killed);
 });
 
-test("a sneaking step beside a guard is heard: he turns round and sees you", () => {
+test("a sneaking step beside a guard is heard: he turns round and spots you on 2+", () => {
   const st = game();
   clearSquad(st, ["A"]);
   place(st, "A", 6, 10, "sneak"); // Sentry 1 at 6,12 looks south
+  st.forceDice = [2];
   const res = Rules.moveCommando(st, "A", 6, 11);
   assert.ok(res.ok && res.spotted);
   assert.strictEqual(T.guard(st, "1").state, "alerted");
@@ -558,6 +559,36 @@ test("no roll ever needs less than 2", () => {
   place(st, "M", 5, 11, "crawl");
   Rules.actions(st, "D").knife.forEach(t => assert.ok(t.need >= 2));
   Rules.actions(st, "M").shoot.forEach(t => assert.ok(t.need >= 2));
+});
+
+test("moving in view is a roll: a 1 and he misses you", () => {
+  const st = game();
+  clearSquad(st, ["A"]);
+  place(st, "A", 6, 10, "sneak");
+  st.forceDice = [1];
+  const res = Rules.moveCommando(st, "A", 6, 11);
+  assert.ok(res.ok && !res.spotted);
+  assert.notStrictEqual(T.guard(st, "1").state, "alerted");
+});
+
+test("spotting a moving man: 2+ close up, 4+ further off; the preview gives the chance", () => {
+  const st = game();
+  clearSquad(st, ["A"]);
+  const g = T.guard(st, "3"); // 14,6 looking west
+  assert.strictEqual(Rules.moveNeed(st, g, 12, 6), 2);
+  assert.strictEqual(Rules.moveNeed(st, g, 8, 6), 4);
+  place(st, "A", 8, 8, "run");
+  const p = Rules.previewMove(st, "A", 8, 6);
+  assert.strictEqual(p.spotChance["Sentry 3"], 50);
+});
+
+test("one roll a guard for each move", () => {
+  const st = game();
+  clearSquad(st, ["A"]);
+  place(st, "A", 9, 7, "run"); // runs west along row 7 in front of Sentry 3, mid range
+  st.forceDice = [1, 6, 6, 6];
+  Rules.moveCommando(st, "A", 5, 7);
+  assert.notStrictEqual(T.guard(st, "3").state, "alerted", "he missed him once, and doesn't roll again this move");
 });
 
 // ---- run ----

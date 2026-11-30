@@ -81,6 +81,10 @@ var DATA = {
   START_TIME: 160,       // 02:40, in minutes after midnight
   ROUND_MINUTES: 8,      // each round
 
+  // ---- Spotted on the move (Steve, 2026-11-30): a guard who'd see a man as he moves rolls, once a move ----
+  SEEN_CLOSE: 2,     // within close range (3 squares, more at dawn)
+  SEEN_FAR: 4,       // further off (only runners, or men in the light)
+
   // ---- Freezing (Steve, 2026-11-30) ----
   // A frozen man spends his whole turn still. A guard who would see him rolls instead: he spots him on FREEZE_SPOT+,
   // one less if the man is lit, two less within FREEZE_CLOSE squares (right beside him too), one more if he's lying flat.

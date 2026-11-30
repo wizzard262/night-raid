@@ -131,7 +131,7 @@ var Rules = (function () {
       squad: D.squad.map(m => ({
         id: m.id, name: m.name, role: m.role, weapon: m.weapon, knife: m.knife || 0, charge: !!m.charge, binoculars: !!m.binoculars,
         c: m.c, r: m.r, pace: "sneak", moved: false, acted: false, alive: true,
-        dragging: null, overwatch: false, frozen: false, frozenRolls: {}, path: [], moveSeq: 0, face: 0
+        dragging: null, overwatch: false, frozen: false, frozenRolls: {}, moveRolls: {}, path: [], moveSeq: 0, face: 0
       }))
     };
     say(st, "Round 1. The wire is cut. Get the papers, set the charge, get out.", "info");
@@ -296,8 +296,32 @@ var Rules = (function () {
   // Does guard g spot man m now? A frozen man gets a roll, once a guard for each freeze, unless he's right beside him
   function spots(st, g, m) {
     if (!canSee(st, g, m.c, m.r, { run: m.pace === "run" && !m.frozen })) return false;
+    if (st.moving === m.id) return movingRoll(st, g, m);
     if (!m.frozen) return true;
     return frozenRoll(st, g, m);
+  }
+
+  // What a guard needs to spot a man moving into (c, r) that he can see: close up 2+, further off 4+
+  function moveNeed(st, g, c, r) {
+    const close = dist(eye(g), centre(c, r)) <= D.CLOSE + dawnLight(st) + 0.5;
+    return needOf(close ? D.SEEN_CLOSE : D.SEEN_FAR);
+  }
+
+  // A guard's roll to spot a man on the move, once a guard for each move
+  function movingRoll(st, g, m) {
+    const done = m.moveRolls[g.id];
+    if (done !== undefined) return done;
+    const need = moveNeed(st, g, m.c, m.r);
+    const die = roll(st);
+    const seen = die >= need;
+    m.moveRolls[g.id] = seen;
+    if (seen) {
+      event(st, { type: "spotted", c: m.c, r: m.r, roll: die, need });
+    } else {
+      say(st, g.name + " glances " + m.name + "'s way and misses him (rolled " + die + ", needed " + need + ").", "good");
+      event(st, { type: "unseen", c: m.c, r: m.r, roll: die, need });
+    }
+    return seen;
   }
 
   // A guard's roll to spot a frozen man, once a guard for each freeze
@@ -433,7 +457,7 @@ var Rules = (function () {
     if (!node || node.d === 0) return null;
     const path = pathFrom(reach, c, r);
     const pace = paceOf(m);
-    const heard = new Set(), seen = new Set();
+    const heard = new Set(), seen = new Set(), spotChance = {};
     let smelled = false;
     for (const [sc, sr] of path) {
       const p = centre(sc, sr);
@@ -443,11 +467,15 @@ var Rules = (function () {
           if (!los(p, eye(g))) reachN /= 2;
           if (dist(p, eye(g)) <= reachN) heard.add(g.name);
         }
-        if (canSee(st, g, sc, sr, { run: pace === D.paces.run })) seen.add(g.name);
+        if (canSee(st, g, sc, sr, { run: pace === D.paces.run })) {
+          seen.add(g.name);
+          const p2 = chance(moveNeed(st, g, sc, sr));
+          spotChance[g.name] = Math.max(spotChance[g.name] || 0, p2);
+        }
       });
       if (st.dog.alive && dist(p, centre(st.dog.c, st.dog.r)) <= D.SMELL + 0.5) smelled = true;
     }
-    return { path, steps: path.length, noise: pace.noise, heard: [...heard], seen: [...seen], smelled, outside: isOutside(c, r), lit: isLit(st, c, r) };
+    return { path, steps: path.length, noise: pace.noise, heard: [...heard], seen: [...seen], spotChance, smelled, outside: isOutside(c, r), lit: isLit(st, c, r) };
   }
 
   function setPace(st, id, pace) {
@@ -462,14 +490,15 @@ var Rules = (function () {
   function afterStep(st, m) {
     const pace = paceOf(m);
     const p = centre(m.c, m.r);
+    // who was already alerted before this step
+    const before = new Set(living(st).filter(g => g.state === "alerted").map(g => g.id));
     if (pace.noise > 0) noise(st, p.x, p.y, pace.noise, m.pace === "run" ? "running feet" : "a footstep");
-    let seen = false;
     living(st).forEach(g => {
-      if (canSee(st, g, m.c, m.r, { run: m.pace === "run" })) {
-        alert(st, g, m.c, m.r, m.name);
-        seen = true;
-      }
+      if (st.alarm || g.state === "alerted") return;
+      if (spots(st, g, m)) alert(st, g, m.c, m.r, m.name);
     });
+    // spotted: a guard newly alerted on his square (by turning to a footstep, or seeing him walk into view)
+    const seen = living(st).some(g => g.state === "alerted" && !before.has(g.id) && g.spot && g.spot[0] === m.c && g.spot[1] === m.r);
     dogCheck(st);
     bodiesCheck(st);
     return seen;
@@ -487,6 +516,9 @@ var Rules = (function () {
     const body = m.dragging ? st.bodies.find(b => b.id === m.dragging) : null;
     if (body) body.path = [];
     let spotted = false;
+    // while he moves, each guard who could see him rolls once to spot him
+    st.moving = m.id;
+    m.moveRolls = {};
     for (const [sc, sr] of path) {
       const pc = m.c, pr = m.r;
       m.face = angleTo(centre(pc, pr), centre(sc, sr));
@@ -501,6 +533,7 @@ var Rules = (function () {
       }
       if (afterStep(st, m) && !st.alarm) { spotted = true; break; }
     }
+    st.moving = null;
     m.moved = true;
     m.path = walked;
     m.moveSeq++;
@@ -1201,7 +1234,7 @@ var Rules = (function () {
   return {
     D, key, newGame, reachable, pathFrom, previewMove, setPace, moveCommando, actions,
     knife, shoot, takePapers, setCharge, drag, drop, endTurn,
-    throwStone, stoneCells, previewStone, overwatch, dawnLight, clock, freeze, freezeNeed, binoculars, forecast, chance, hearers,
+    throwStone, stoneCells, previewStone, overwatch, dawnLight, clock, freeze, freezeNeed, binoculars, forecast, chance, hearers, moveNeed,
     canSee, inBeam, inLamp, isLit, blocksSight, blocksMove, isOutside, eye, alertLevel,
     angleTo, centre,
     _test: { alert, lookAround, bodiesCheck, noise, guard, man }

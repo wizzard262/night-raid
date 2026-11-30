@@ -1,7 +1,7 @@
 // Night Raid: start-up, the bottom bar, the menu on a man, clicks, keys and the turn flow.
 // Layout (Steve, 2026-11-30, like Hedgerow): the board fills the screen, the bars are along the bottom,
 // and every order is on a menu that pops up beside the man you click.
-const VERSION = 10;
+const VERSION = 11;
 
 var Game = (function () {
   const D = DATA;
@@ -349,9 +349,9 @@ var Game = (function () {
         opts.danger = p.seen.length > 0 || p.smelled;
         const pace = D.paces[m.dragging ? "crawl" : m.pace];
         const bits = [`<b>${m.name}: ${pace.label.toLowerCase()} ${p.steps} square${p.steps === 1 ? "" : "s"}.</b>`];
-        if (p.seen.length) bits.push(`<span class="bad">100% seen by ${p.seen.join(", ")}!</span>`);
+        if (p.seen.length) bits.push(`<span class="bad">In view of ${p.seen.map(n => n + " (" + p.spotChance[n] + "% he spots you)").join(", ")}.</span>`);
         if (p.smelled) bits.push('<span class="bad">100%: the dog will smell you.</span>');
-        if (p.heard.length) bits.push(`<span class="warn">100% heard by ${p.heard.join(", ")}: he'll turn round to look, and may see you.</span>`);
+        if (p.heard.length) bits.push(`<span class="warn">100% heard by ${p.heard.join(", ")}: he'll turn round to look, and may spot you (83% close up).</span>`);
         if (p.lit) bits.push('<span class="warn">That square is lit.</span>');
         if (p.outside) bits.push("Outside the wire.");
         if (!p.seen.length && !p.heard.length && !p.smelled) bits.push('<span class="good">Nobody should notice.</span>');

@@ -104,3 +104,10 @@ Each of Steve's prompts about the game, in short, and what was done.
 - Freeze: no more sure find right beside him. Within 2 squares (beside him included) a guard needs 2+ (83%), 3+ (67%) if the man is lying flat; a guard who feels someone beside him at the start of his move rolls for a frozen man too
 - Being seen or heard while moving stays certain: the hover tip shows it before you click
 - Tests: 45 rule tests pass (3 new); screenshots 11
+
+## 15. Spotted on the move is a roll too (v11)
+
+- Steve: yes, every move should be a risk we can take. He picked: being seen while moving is a roll, being heard stays certain
+- A guard who could see a man as he moves rolls once that move to spot him: 2+ (83%) within close range (3 squares, more at dawn), 4+ (50%) further off (runners or men in the light). That includes a guard who turns round at a footstep. A man standing still in plain view in the guards' turn is still seen; that's what Freeze is for
+- The hover tip gives the chance for each guard: "In view of Sentry 3 (50% he spots you)"; noise stays "100% heard by …"
+- Tests: 48 rule tests pass (3 new); screenshots 12

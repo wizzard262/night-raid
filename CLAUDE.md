@@ -22,6 +22,7 @@
   - A guard sees 45° either side of where he faces: anyone within 3 squares; runners or anyone lit within 8; lit squares within 14. Huts, crates and the dish block sight; the wire and the tower legs don't
   - A guard who hears a noise turns to look at once (so he may see you), then walks over to look and gives up after 2 turns
   - A guard who sees a man or a body shouts (others within 8 turn suspicious), then fires his rifle in his next turn: that's the alarm, unless he's silenced first. A guard also feels anyone right beside him at the start of his move
+  - Spotted on the move (Steve, 2026-11-30): a guard who could see a moving man rolls once that move, 2+ close up, 4+ further off (`movingRoll`, `moveNeed`); hearing stays certain
   - Every roll can fail (Steve, 2026-11-30): a 1 always fails, nothing needs less than 2+ (`needOf` in rules.js)
   - Knife from behind (outside his cone) on a guard who isn't alerted: silent, 2+. Otherwise 4+ on a die (Doyle 3+); a miss and he shouts
   - Silenced weapons: Welrod (Ashby, 4 squares, 4+, noise 2), Sten (Mackay, 5 squares, 3+, noise 4), De Lisle (Rees, 12 squares, 4+ up to 5 then 5+, noise 2). A miss leaves the target alerted
