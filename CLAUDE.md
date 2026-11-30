@@ -8,12 +8,14 @@
 - Plain JavaScript, classic scripts loaded in order (no modules, no `fetch`), so it runs straight from the file; three.js r128 from cdnjs
   - `js/data.js`: the map and every number to tune
   - `js/rules.js`: the rules (no drawing, no page; tested in Node)
+  - `js/models.js`: the 3D models: painted men posed by pace and state, flocked bases, barrack huts, crates, pines, posts and wire, the ground's texture
   - `js/board3d.js`: the 3D table, camera, overlays and picking
   - `js/sound.js`: every sound made in code with Web Audio (no sound files)
   - `js/main.js`: the panel, clicks, keys and the turn flow
 - Decisions (Steve, 2026-11-30):
   - Turn order: all the commandos go, then all the guards
   - View: Hedgerow's tilted 3D camera (53°); hut roofs fade when someone is behind them; **T** or the Top-down button looks straight down
+  - Looks (picked from `tools/looks.html`): figures C, painted miniatures at true scale (German M35 helmet, jackboots, pouches, Kar98k; commando Denison smock, cap comforter, blackened face, webbing, silenced Sten); bases 2, flocked round with a rim in the side's colour; scenery B, a wargames table (flocked mat with dirt paths and tufts, wooden barrack huts, wooden posts with sagging barbed wire, layered pines, wooden crates)
 - The rules (first version, numbers in `data.js` are first guesses):
   - Each man can move once (crawl 2 silent, sneak 4 heard 1 square away, run 8 heard 3 away and seen at mid range) and do one thing a turn
   - A guard sees 45° either side of where he faces: anyone within 3 squares; runners or anyone lit within 8; lit squares within 14. Huts, crates and the dish block sight; the wire and the tower legs don't

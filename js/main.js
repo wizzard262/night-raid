@@ -1,5 +1,5 @@
 // Night Raid: start-up, the side panel, clicks, keys and the turn flow.
-const VERSION = 1;
+const VERSION = 2;
 
 var Game = (function () {
   const D = DATA;

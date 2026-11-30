@@ -135,37 +135,14 @@ var Board = (function () {
   // =====================================================================
   // Figures
   // =====================================================================
-  // A little man facing +z; setStance lays him down (crawl) or crouches him (sneak)
-  function figure(color, helmet, rifle) {
-    const g = new THREE.Group();
-    const inner = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.19, 0.55, 10), std(color));
-    body.position.y = 0.3;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 10), std(0xc9a98a));
-    head.position.y = 0.7;
-    const helm = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), std(helmet));
-    helm.position.y = 0.72;
-    inner.add(body, head, helm);
-    if (rifle) {
-      const gun = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.6), std(0x2a2420));
-      gun.position.set(0.17, 0.42, 0.12);
-      inner.add(gun);
-    }
-    [body, head, helm].forEach(m => { m.castShadow = true; });
-    g.add(inner);
-    g.userData.inner = inner;
-    return g;
-  }
-
-  function setStance(fig, stance) {
-    const inner = fig.userData.inner;
-    if (fig.userData.stance === stance) return;
-    fig.userData.stance = stance;
-    inner.rotation.set(0, 0, 0);
-    inner.position.set(0, 0, 0);
-    inner.scale.set(1, 1, 1);
-    if (stance === "prone") { inner.rotation.x = Math.PI / 2; inner.position.set(0, 0.17, -0.3); }
-    if (stance === "crouch") inner.scale.set(1, 0.72, 1);
+  // Change a man's model when his pose changes (painted miniatures on flocked bases, js/models.js)
+  function setModel(e, side, pose, manId) {
+    if (e.pose === pose) return;
+    if (e.model) e.fig.remove(e.model);
+    e.model = Models.figure(side, pose);
+    if (manId) e.model.traverse(o => { o.userData.manId = manId; });
+    e.fig.add(e.model);
+    e.pose = pose;
   }
 
   function dogFigure(color) {
@@ -188,6 +165,10 @@ var Board = (function () {
 
   const faceToY = deg => Math.PI / 2 - deg * Math.PI / 180;
 
+  // Repeatable random numbers, so the woods are the same each game
+  let seed = 7;
+  const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+
   // =====================================================================
   // The camp (built once)
   // =====================================================================
@@ -203,17 +184,17 @@ var Board = (function () {
     moon.shadow.bias = -0.0015;
     scene.add(moon);
 
-    // ground and the yard inside the wire
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(COLS + 8, ROWS + 8), std(COL.ground));
-    ground.rotation.x = -Math.PI / 2;
-    ground.receiveShadow = true;
-    scene.add(ground);
-    const F = D.fence;
-    const yard = new THREE.Mesh(new THREE.PlaneGeometry(F.x1 - F.x0, F.y1 - F.y0), std(COL.yard));
-    yard.rotation.x = -Math.PI / 2;
-    yard.position.set((F.x0 + F.x1 + 1) / 2 - COLS / 2, 0.005, (F.y0 + F.y1 + 1) / 2 - ROWS / 2);
-    yard.receiveShadow = true;
-    scene.add(yard);
+    // the board: a flocked mat with worn paths (Steve's pick: a wargames table), and grass round it
+    const around = new THREE.Mesh(new THREE.PlaneGeometry(COLS + 8, ROWS + 8), std(0x1a2414));
+    around.rotation.x = -Math.PI / 2;
+    around.position.y = -0.01;
+    around.receiveShadow = true;
+    scene.add(around);
+    const mat = new THREE.Mesh(new THREE.PlaneGeometry(COLS, ROWS), std(0xffffff, { map: Models.groundTexture(D), roughness: 1 }));
+    mat.rotation.x = -Math.PI / 2;
+    mat.receiveShadow = true;
+    scene.add(mat);
+    scene.add(Models.tufts(D, tuftSkip, 700));
 
     // faint squares
     const pts = [];
@@ -226,7 +207,12 @@ var Board = (function () {
     buildHuts();
 
     // crates
-    D.crates.forEach(([c, r]) => box(0.8, 0.8, 0.8, std(COL.crate), wx(c), 0.4, wz(r)));
+    D.crates.forEach(([c, r]) => {
+      const k = Models.crate();
+      k.position.x = wx(c);
+      k.position.z = wz(r);
+      scene.add(k);
+    });
 
     // radar dish on a stand
     const dx = 20 - COLS / 2, dz = 11 - ROWS / 2;
@@ -252,12 +238,16 @@ var Board = (function () {
 
     // lamp post and its pool of light
     const lx = D.lamp.x - COLS / 2, lz = D.lamp.y - ROWS / 2;
-    box(0.08, 1.9, 0.08, std(0x4b4b45), lx, 0.95, lz);
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), new THREE.MeshBasicMaterial({ color: COL.lamp }));
-    bulb.position.set(lx, 1.9, lz);
+    box(0.07, 2.0, 0.07, std(0x4a3a26), lx, 1.0, lz);
+    box(0.4, 0.03, 0.03, std(0x2e3236), lx + 0.18, 1.98, lz);
+    const shade = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.12, 14, 1, true), std(0x2e4a3a, { side: THREE.DoubleSide, metalness: 0.4, roughness: 0.5 }));
+    shade.position.set(lx + 0.36, 1.92, lz);
+    scene.add(shade);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfff0c0 }));
+    bulb.position.set(lx + 0.36, 1.88, lz);
     scene.add(bulb);
     const lampLight = new THREE.PointLight(COL.lamp, 1.6, 5, 2);
-    lampLight.position.set(lx, 1.9, lz);
+    lampLight.position.set(lx + 0.36, 1.8, lz);
     scene.add(lampLight);
     const pool = new THREE.Mesh(new THREE.PlaneGeometry(D.lamp.r * 2.2, D.lamp.r * 2.2), new THREE.MeshBasicMaterial({ map: radialTexture("243,219,146"), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     pool.rotation.x = -Math.PI / 2;
@@ -276,18 +266,26 @@ var Board = (function () {
     const F = D.fence;
     const x0 = F.x0 + 0.5 - COLS / 2, x1 = F.x1 + 0.5 - COLS / 2, z0 = F.y0 + 0.5 - ROWS / 2, z1 = F.y1 + 0.5 - ROWS / 2;
     const gapTop = D.gap[0][1] - ROWS / 2, gapBottom = D.gap[D.gap.length - 1][1] + 1 - ROWS / 2;
-    const postMat = std(0x5a5146);
-    const wireMat = new THREE.LineBasicMaterial({ color: COL.wire, transparent: true, opacity: 0.7 });
+    // rough wooden posts with three strands of barbed wire sagging between them (Steve's pick)
+    const strand = Models.wireMat();
     const runs = [[[x0, gapTop], [x0, z0]], [[x0, z0], [x1, z0]], [[x1, z0], [x1, z1]], [[x1, z1], [x0, z1]], [[x0, z1], [x0, gapBottom]]];
     runs.forEach(([a, b]) => {
       const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      for (let i = 0; i <= len; i++) {
-        const t = len ? i / len : 0;
-        box(0.07, 0.95, 0.07, postMat, a[0] + (b[0] - a[0]) * t, 0.47, a[1] + (b[1] - a[1]) * t);
+      const steps = Math.max(1, Math.round(len));
+      const spots = [];
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        spots.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
       }
-      [0.3, 0.6, 0.9].forEach(h => {
-        scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(a[0], h, a[1]), new THREE.Vector3(b[0], h, b[1])]), wireMat));
+      spots.forEach(([x, z]) => {
+        const p = Models.post();
+        p.position.x += x;
+        p.position.z = z;
+        scene.add(p);
       });
+      for (let i = 0; i < spots.length - 1; i++) {
+        [0.3, 0.62, 0.94].forEach(h => scene.add(Models.wire(new THREE.Vector3(spots[i][0], h, spots[i][1]), new THREE.Vector3(spots[i + 1][0], h, spots[i + 1][1]), strand, 0.035)));
+      }
     });
     // the cut ends curl back
     const cut = label("cut wire", { color: "#8fc76f", h: 0.28 });
@@ -298,7 +296,6 @@ var Board = (function () {
   function buildWoods() {
     let seed = 7;
     const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
-    const treeMat = std(COL.tree), trunkMat = std(COL.trunk);
     const starts = new Set(D.squad.map(m => m.c + "," + m.r));
     const cells = [];
     for (let r = 0; r < ROWS; r++) {
@@ -309,38 +306,45 @@ var Board = (function () {
     for (let c = 2; c < 23; c++) cells.push([c, 0]);
     cells.forEach(([c, r]) => {
       if (starts.has(c + "," + r)) return;
-      const x = wx(c) + (rnd() - 0.5) * 0.5, z = wz(r) + (rnd() - 0.5) * 0.5, s = 0.8 + rnd() * 0.5;
-      const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.5, 6), trunkMat);
-      tr.position.set(x, 0.25, z);
-      const top = new THREE.Mesh(new THREE.ConeGeometry(0.5 * s, 1.5 * s, 8), treeMat);
-      top.position.set(x, 0.5 + 0.75 * s, z);
-      top.castShadow = true;
-      scene.add(tr, top);
+      const tree = Models.pine();
+      tree.position.set(wx(c) + (rnd() - 0.5) * 0.5, 0, wz(r) + (rnd() - 0.5) * 0.5);
+      scene.add(tree);
     });
   }
 
-  // Huts: walls and a pitched roof, both of which fade when they hide one of the men
+  // Where grass tufts may grow: not on huts, crates, posts or the worn paths
+  function tuftSkip(c, r) {
+    if (Rules.blocksMove(c, r) && !(c <= 1 || c >= 23 || r === 0)) return true;
+    const x = c + 0.5, y = r + 0.5;
+    return D.paths.some(path => path.some((p, i) => {
+      if (!i) return false;
+      const [ax, ay] = path[i - 1], [bx, by] = p;
+      const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)));
+      return Math.hypot(x - (ax + (bx - ax) * t), y - (ay + (by - ay) * t)) < 0.6;
+    }));
+  }
+
+  // Huts: wooden barracks (Steve's pick); every part fades when it hides one of the men
   function buildHuts() {
     D.huts.forEach(h => {
       const cx = h.x + h.w / 2 - COLS / 2, cz = h.y + h.h / 2 - ROWS / 2;
-      const wallMat = std(COL.hutWall, { transparent: true });
-      const roofMat = std(COL.roof, { transparent: true });
-      const walls = box(h.w - 0.15, 1.25, h.h - 0.15, wallMat, cx, 0.625, cz);
-      const tri = new THREE.Shape([new THREE.Vector2(-(h.h + 0.25) / 2, 0), new THREE.Vector2((h.h + 0.25) / 2, 0), new THREE.Vector2(0, 0.75)]);
-      const roofGeo = new THREE.ExtrudeGeometry(tri, { depth: h.w + 0.2, bevelEnabled: false });
-      roofGeo.rotateY(Math.PI / 2);
-      roofGeo.translate(-(h.w + 0.2) / 2, 0, 0);
-      const roof = new THREE.Mesh(roofGeo, roofMat);
-      roof.position.set(cx, 1.25, cz);
-      roof.castShadow = true;
-      scene.add(roof);
-      box(0.5, 0.8, 0.05, std(0x2a231c), cx, 0.4, cz + h.h / 2 - 0.05);
+      // the door where the rules want it: the HQ's by the safe, the barracks' where men come out
+      let doorX;
+      if (h.name === "Kommandantur") doorX = D.hqDoor[0] + 0.5 - (h.x + h.w / 2);
+      if (h.name === "Kaserne") doorX = D.barracksDoor[0] + 0.5 - (h.x + h.w / 2);
+      const model = Models.barrackHut(h.w - 0.1, h.h - 0.1, doorX);
+      model.position.set(cx, 0, cz);
+      scene.add(model);
       const name = label(h.name, { font: '400 42px "Special Elite", monospace', h: 0.42 });
       name.position.set(cx, 2.45, cz);
       scene.add(name);
-      const hut = { meshes: [walls, roof], mats: [wallMat, roofMat], op: 1, hidden: false };
-      walls.userData.hut = hut;
-      roof.userData.hut = hut;
+      const hut = { meshes: [], mats: [], op: 1, hidden: false };
+      model.traverse(o => {
+        if (!o.isMesh) return;
+        o.userData.hut = hut;
+        hut.meshes.push(o);
+        if (!hut.mats.includes(o.material)) hut.mats.push(o.material);
+      });
       hutObjs.push(hut);
     });
   }
@@ -405,7 +409,8 @@ var Board = (function () {
     e.fig.add(e.icon);
   }
 
-  const stanceOf = { crawl: "prone", sneak: "crouch", run: "stand" };
+  const poseOf = { crawl: "prone", sneak: "crouch", run: "run" };
+  const tagHeight = { prone: 0.6, crouch: 0.85, run: 1.05 };
 
   function sync(st) {
     lastState = st;
@@ -418,21 +423,20 @@ var Board = (function () {
       live.add(id);
       let e = ents[id];
       if (!e) {
-        e = makeEnt(id, figure(COL.tommy, 0x2f3d27, true), m.c, m.r, 0, m.moveSeq);
+        e = makeEnt(id, new THREE.Group(), m.c, m.r, 0, m.moveSeq);
         e.tag = label(m.id, { color: "#0e1210", bg: "#8fc76f", circle: true, h: 0.36, font: '700 42px "Barlow Condensed", sans-serif' });
         e.fig.add(e.tag);
-        e.fig.traverse(o => { o.userData.manId = m.id; });
       }
       routeEnt(e, m);
       e.face = m.face;
-      const stance = m.dragging ? "prone" : stanceOf[m.pace];
-      setStance(e.fig, stance);
-      e.tag.position.y = stance === "prone" ? 0.75 : 1.2;
+      const pose = m.dragging ? "prone" : poseOf[m.pace];
+      setModel(e, "uk", pose, m.id);
+      e.tag.position.y = tagHeight[pose];
       // the papers ride above whoever carries them
       const carrying = st.papers.where === "carried" && st.papers.carrier === m.id;
       if (carrying && !e.papers) {
         e.papers = label("papers", { color: "#0e1210", bg: "#e1e4d6", h: 0.26 });
-        e.papers.position.y = 1.6;
+        e.papers.position.y = 1.45;
         e.fig.add(e.papers);
       }
       if (!carrying && e.papers) { e.fig.remove(e.papers); e.papers = null; }
@@ -445,17 +449,19 @@ var Board = (function () {
       live.add(id);
       let e = ents[id];
       if (!e) {
-        e = makeEnt(id, figure(COL.jerry, COL.helmet, true), g.c, g.r, g.face, g.moveSeq);
+        e = makeEnt(id, new THREE.Group(), g.c, g.r, g.face, g.moveSeq);
         if (g.tower) e.fig.position.set(D.searchlight.x - COLS / 2 - 0.3, 2.75, D.searchlight.y - ROWS / 2 - 0.3);
         e.tower = g.tower;
         const tagText = g.tower ? "T" : g.id.replace("S", "");
         e.tag = label(tagText, { color: "#0e1210", bg: "#a9afb4", circle: true, h: 0.3, font: '700 40px "Barlow Condensed", sans-serif' });
-        e.tag.position.y = 1.15;
+        e.tag.position.y = 1.25;
         e.fig.add(e.tag);
       }
+      // rifle slung while calm or wondering; at the shoulder once he has seen you
+      setModel(e, "de", (g.state === "alerted" || g.state === "hunting") ? "aim" : "guard");
       if (!g.tower) routeEnt(e, g);
       e.face = g.face;
-      setIcon(e, g.state === "calm" ? null : g.state, 1.6);
+      setIcon(e, g.state === "calm" ? null : g.state, 1.7);
     });
 
     // the dog
@@ -472,10 +478,9 @@ var Board = (function () {
       live.add(id);
       let e = ents[id];
       if (!e) {
-        const fig = b.kind === "dog" ? dogFigure(0x4a3828) : figure(b.kind === "commando" ? 0x4f6b40 : 0x5d6468, COL.helmet, false);
-        e = makeEnt(id, fig, b.c, b.r, 30, b.moveSeq);
-        if (b.kind === "dog") fig.rotation.z = Math.PI / 2; else setStance(fig, "prone");
-        if (b.kind === "dog") fig.position.y = 0.12;
+        const fig = b.kind === "dog" ? dogFigure(0x4a3828) : Models.figure(b.kind === "commando" ? "uk" : "de", "dead");
+        e = makeEnt(id, fig, b.c, b.r, 30 + (b.c * 47 + b.r * 13) % 120, b.moveSeq);
+        if (b.kind === "dog") { fig.rotation.z = Math.PI / 2; fig.position.y = 0.12; }
       }
       routeEnt(e, b);
     });

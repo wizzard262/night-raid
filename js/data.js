@@ -20,6 +20,14 @@ var DATA = {
   bell: [13, 7],                    // the alarm bell (just to look at)
   hqDoor: [10, 6],                  // stand here to take the papers from the safe
   barracksDoor: [17, 5],            // where more men come out once the alarm is up
+  // worn dirt paths on the ground, in squares (just to look at)
+  paths: [
+    [[0.5, 10.5], [2.5, 10.8], [5, 9.5], [8, 8.2], [10.5, 6.8]],
+    [[7, 6.6], [14.5, 6.6], [17.5, 5.6]],
+    [[14.5, 6.6], [14.5, 13.6]],
+    [[6.5, 12], [6.5, 14.5], [18.5, 14.5]],
+    [[14.5, 9.5], [18.6, 9.3]]
+  ],
 
   // The searchlight on the tower sweeps to and fro between two angles (degrees, 0 = east, 90 = south)
   searchlight: { x: 20, y: 7, from: 148, to: 204, step: 14, start: 176, half: 7, range: 11 },

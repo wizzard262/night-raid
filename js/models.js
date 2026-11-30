@@ -1,0 +1,481 @@
+// Night Raid: the 3D models (three.js r128). Steve's picks from tools/looks.html (2026-11-30):
+// figures C (painted miniatures at true scale), bases 2 (flocked round, a rim in the side's colour),
+// scenery B (a wargames table: flocked mat with dirt paths and tufts, wooden barrack huts, wooden posts
+// with sagging barbed wire, layered pines, wooden crates).
+var Models = (function () {
+  const PI = Math.PI;
+  const FIGURE_SCALE = 0.5;   // a man about 0.9 of a square tall
+  const BASE_TOP = 0.05;      // the figure stands this high on its base
+
+  // =====================================================================
+  // Helpers
+  // =====================================================================
+  const std = (color, rough, extra) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: rough === undefined ? 0.85 : rough, metalness: 0 }, extra || {}));
+
+  function mesh(geo, mat, x, y, z, o) {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x || 0, y || 0, z || 0);
+    o = o || {};
+    m.scale.set(o.sx || 1, o.sy || 1, o.sz || 1);
+    m.rotation.set(o.rx || 0, o.ry || 0, o.rz || 0);
+    m.castShadow = o.shadow !== false;
+    m.receiveShadow = true;
+    return m;
+  }
+
+  // Repeatable random numbers, so the camp looks the same every game
+  let seed = 11;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+
+  // A texture painted on a canvas
+  function tex(w, h, draw, repeat) {
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    draw(c.getContext("2d"), w, h);
+    const t = new THREE.CanvasTexture(c);
+    t.anisotropy = 8;
+    if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat[0], repeat[1]); }
+    return t;
+  }
+
+  function speckle(g, w, h, colours, count, size) {
+    for (let i = 0; i < count; i++) {
+      g.fillStyle = colours[Math.floor(rnd() * colours.length)];
+      const s = size * (0.5 + rnd());
+      g.fillRect(rnd() * w, rnd() * h, s, s);
+    }
+  }
+
+  // =====================================================================
+  // Textures (made once, on first use)
+  // =====================================================================
+  let T = null;
+  function textures() {
+    if (T) return T;
+    T = {};
+    T.camo = tex(128, 128, (g, w, h) => {
+      g.fillStyle = "#8a7a55"; g.fillRect(0, 0, w, h);
+      [["#4f5a33", 26], ["#5e4128", 20], ["#6f6a45", 14]].forEach(([c, n]) => {
+        g.fillStyle = c;
+        for (let i = 0; i < n; i++) {
+          g.save(); g.translate(rnd() * w, rnd() * h); g.rotate(rnd() * PI);
+          g.beginPath(); g.ellipse(0, 0, 6 + rnd() * 14, 3 + rnd() * 5, 0, 0, PI * 2); g.fill(); g.restore();
+        }
+      });
+    }, [2, 2]);
+    T.blackFace = tex(64, 64, (g, w, h) => {
+      g.fillStyle = "#b08a6c"; g.fillRect(0, 0, w, h);
+      g.fillStyle = "rgba(30,24,20,.85)";
+      for (let i = 0; i < 6; i++) { g.save(); g.translate(rnd() * w, rnd() * h); g.rotate(-0.6); g.fillRect(-14, -2, 28, 4 + rnd() * 3); g.restore(); }
+    });
+    T.planks = tex(256, 128, (g, w, h) => {
+      for (let x = 0; x < w; x += 16) {
+        const v = 0.8 + rnd() * 0.3;
+        g.fillStyle = `rgb(${Math.round(96 * v)},${Math.round(76 * v)},${Math.round(52 * v)})`;
+        g.fillRect(x, 0, 16, h);
+        g.fillStyle = "rgba(20,14,8,.8)"; g.fillRect(x, 0, 2, h);
+        g.fillStyle = "rgba(0,0,0,.5)"; g.fillRect(x + 7, 10, 2, 2); g.fillRect(x + 7, h - 12, 2, 2);
+      }
+      speckle(g, w, h, ["rgba(0,0,0,.15)", "rgba(255,240,200,.06)"], 600, 2);
+    }, [2, 1]);
+    T.tar = tex(128, 128, (g, w, h) => {
+      g.fillStyle = "#26272a"; g.fillRect(0, 0, w, h);
+      for (let y = 0; y < h; y += 16) { g.fillStyle = "rgba(255,255,255,.06)"; g.fillRect(0, y, w, 2); }
+      speckle(g, w, h, ["rgba(255,255,255,.05)", "rgba(0,0,0,.3)"], 800, 2);
+    }, [3, 2]);
+    T.brick = tex(256, 64, (g, w, h) => {
+      g.fillStyle = "#4a4038"; g.fillRect(0, 0, w, h);
+      for (let y = 0, row = 0; y < h; y += 16, row++) {
+        for (let x = (row % 2) * -16; x < w; x += 32) {
+          const v = 0.8 + rnd() * 0.35;
+          g.fillStyle = `rgb(${Math.round(120 * v)},${Math.round(62 * v)},${Math.round(48 * v)})`;
+          g.fillRect(x + 1, y + 1, 30, 14);
+        }
+      }
+    }, [3, 1]);
+    T.crate = tex(128, 128, (g, w, h) => {
+      g.fillStyle = "#6b5634"; g.fillRect(0, 0, w, h);
+      for (let y = 0; y < h; y += 32) { g.fillStyle = "rgba(0,0,0,.35)"; g.fillRect(0, y, w, 2); }
+      g.strokeStyle = "#4a3a22"; g.lineWidth = 12; g.strokeRect(6, 6, w - 12, h - 12);
+      g.beginPath(); g.moveTo(10, 10); g.lineTo(w - 10, h - 10); g.stroke();
+      g.fillStyle = "rgba(240,230,200,.55)"; g.font = "bold 18px sans-serif"; g.fillText("WH", 46, 74);
+    });
+    T.baseFlock = tex(128, 128, (g, w, h) => {
+      g.fillStyle = "#4a3f2c"; g.fillRect(0, 0, w, h);
+      speckle(g, w, h, ["#5a7a2e", "#6d8a35", "#3e5a22", "#7a6a4a", "#8a8a7a"], 1600, 3);
+    });
+    return T;
+  }
+
+  // The whole board's ground: a flocked mat, darker rough grass outside the wire, worn dirt paths
+  function groundTexture(D) {
+    const P = 64; // canvas pixels a square
+    return tex(D.COLS * P, D.ROWS * P, (g, w, h) => {
+      g.fillStyle = "#34401f"; g.fillRect(0, 0, w, h);
+      speckle(g, w, h, ["#3f4d24", "#2b3519", "#4b5a2a", "#55602e", "#3a3a22"], 60000, 4);
+      // outside the wire: darker, longer grass
+      const F = D.fence;
+      g.fillStyle = "rgba(10,20,8,.45)";
+      g.fillRect(0, 0, (F.x0 + 0.5) * P, h);
+      g.fillRect((F.x1 + 0.5) * P, 0, w, h);
+      g.fillRect(0, 0, w, (F.y0 + 0.5) * P);
+      // worn dirt paths
+      g.lineCap = "round"; g.lineJoin = "round";
+      D.paths.forEach(path => {
+        [[0.75, "rgba(92,74,48,.55)"], [0.45, "rgba(98,80,52,.7)"]].forEach(([width, colour]) => {
+          g.strokeStyle = colour;
+          g.lineWidth = width * P;
+          g.beginPath();
+          path.forEach(([x, y], i) => i ? g.lineTo(x * P, y * P) : g.moveTo(x * P, y * P));
+          g.stroke();
+        });
+      });
+      speckle(g, w, h, ["rgba(110,90,60,.35)", "rgba(60,50,35,.4)"], 9000, 3);
+    });
+  }
+
+  // =====================================================================
+  // The men: jointed, posed, painted
+  // =====================================================================
+  function limb(len, top, bottom, mat) {
+    const g = new THREE.Group();
+    g.add(mesh(new THREE.CylinderGeometry(top, bottom, len, 10), mat, 0, -len / 2, 0));
+    return g;
+  }
+
+  // The German M35 steel helmet, turned on a lathe: the dome, then the flared skirt
+  function m35(mat) {
+    const pts = [[0, 0.13], [0.06, 0.126], [0.1, 0.105], [0.122, 0.065], [0.127, 0.02], [0.13, -0.025], [0.145, -0.05], [0.162, -0.062], [0.165, -0.068]]
+      .map(([x, y]) => new THREE.Vector2(x, y));
+    const m = mesh(new THREE.LatheGeometry(pts, 20), mat);
+    m.scale.set(1, 1, 1.1);
+    return m;
+  }
+
+  function kar98k() {
+    const g = new THREE.Group();
+    const wood = std(0x6b4423, 0.6), metal = std(0x2b2b2b, 0.4, { metalness: 0.6 });
+    g.add(mesh(new THREE.BoxGeometry(0.045, 0.07, 0.78), wood, 0, 0, 0));
+    g.add(mesh(new THREE.BoxGeometry(0.045, 0.11, 0.2), wood, 0, -0.03, -0.38, { rx: 0.15 }));
+    g.add(mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.34, 8), metal, 0, 0.02, 0.55, { rx: PI / 2 }));
+    g.add(mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.07, 6), metal, 0.04, 0.04, -0.05, { rz: PI / 2 }));
+    return g;
+  }
+
+  function stenSilenced() {
+    const g = new THREE.Group();
+    const metal = std(0x2a2b2c, 0.45, { metalness: 0.6 }), wrap = std(0x5a5240, 0.9);
+    g.add(mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.3, 10), metal, 0, 0, 0, { rx: PI / 2 }));
+    g.add(mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.3, 10), wrap, 0, 0, 0.29, { rx: PI / 2 }));
+    g.add(mesh(new THREE.BoxGeometry(0.2, 0.03, 0.035), metal, -0.12, 0, 0.06));
+    g.add(mesh(new THREE.BoxGeometry(0.012, 0.012, 0.24), metal, 0, 0.02, -0.26));
+    g.add(mesh(new THREE.BoxGeometry(0.012, 0.09, 0.012), metal, 0, -0.02, -0.38));
+    return g;
+  }
+
+  // A man of a side ('de' a German guard, 'uk' a commando) in a pose:
+  // guard (rifle slung), aim (rifle shouldered), crouch (sneaking), run, prone (crawling), dead.
+  // He faces +z, his feet at y 0, life size (scale it with FIGURE_SCALE).
+  function soldier(side, pose) {
+    const t = textures();
+    const de = side === "de";
+    const M = {
+      tunic: de ? std(0x5d6152) : std(0xffffff, 0.9, { map: t.camo }),
+      trousers: de ? std(0x575b4d) : std(0x55573c),
+      boot: std(de ? 0x1b1b1b : 0x2a1d12, 0.5),
+      skin: std(0xc9a184, 0.7),
+      face: de ? std(0xc9a184, 0.7) : std(0xffffff, 0.8, { map: t.blackFace }),
+      helmet: std(0x4a5046, 0.6, { side: THREE.DoubleSide }),
+      cap: std(0x2d2a26, 1),
+      belt: std(de ? 0x151515 : 0x8a8460, de ? 0.5 : 0.9),
+      webbing: std(0x8a8460, 0.9)
+    };
+    const root = new THREE.Group();
+    const body = new THREE.Group();
+    root.add(body);
+    const pelvis = new THREE.Group();
+    body.add(pelvis);
+    pelvis.add(mesh(new THREE.CylinderGeometry(0.15, 0.14, 0.18, 12), M.trousers, 0, 0, 0, { sz: 0.75 }));
+
+    // legs: hip, knee, foot. German jackboots to the knee; the commando's khaki anklets
+    const legs = [-1, 1].map(s => {
+      const hip = new THREE.Group();
+      hip.position.set(s * 0.085, -0.04, 0);
+      pelvis.add(hip);
+      hip.add(limb(0.46, 0.085, 0.068, M.trousers));
+      const knee = new THREE.Group();
+      knee.position.y = -0.46;
+      hip.add(knee);
+      knee.add(limb(0.44, 0.066, 0.056, de ? M.boot : M.trousers));
+      if (!de) knee.add(mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.1, 10), M.webbing, 0, -0.38, 0));
+      knee.add(mesh(new THREE.BoxGeometry(0.1, 0.08, 0.26), M.boot, 0, -0.46, 0.06));
+      return { hip, knee };
+    });
+
+    // body and kit
+    const torso = new THREE.Group();
+    torso.position.y = 0.06;
+    pelvis.add(torso);
+    torso.add(mesh(new THREE.CylinderGeometry(0.19, 0.16, 0.56, 14), M.tunic, 0, 0.28, 0, { sz: 0.62 }));
+    torso.add(mesh(new THREE.SphereGeometry(0.2, 14, 8, 0, PI * 2, 0, PI / 2), M.tunic, 0, 0.5, 0, { sz: 0.62, sy: 0.4 }));
+    torso.add(mesh(new THREE.CylinderGeometry(0.166, 0.166, 0.05, 14), M.belt, 0, 0.04, 0, { sz: 0.67 }));
+    if (de) {
+      // three black ammo pouches each side, Y-straps, a bread bag and canteen at the hip
+      [-1, 1].forEach(s => {
+        for (let k = 0; k < 3; k++) torso.add(mesh(new THREE.BoxGeometry(0.05, 0.07, 0.04), M.belt, s * (0.05 + k * 0.035), 0.08, 0.115 - k * 0.012));
+        torso.add(mesh(new THREE.BoxGeometry(0.025, 0.5, 0.012), M.belt, s * 0.08, 0.32, 0.105, { rz: s * 0.12 }));
+      });
+      torso.add(mesh(new THREE.BoxGeometry(0.1, 0.12, 0.06), std(0x6a6a52), 0.17, -0.02, -0.03));
+      torso.add(mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.12, 10), std(0x3a3a30), 0.18, -0.02, -0.1));
+    } else {
+      // khaki webbing: basic pouches on the chest, braces, a water bottle
+      [-1, 1].forEach(s => {
+        torso.add(mesh(new THREE.BoxGeometry(0.1, 0.12, 0.06), M.webbing, s * 0.09, 0.33, 0.12));
+        torso.add(mesh(new THREE.BoxGeometry(0.03, 0.55, 0.012), M.webbing, s * 0.09, 0.3, 0.1));
+      });
+      torso.add(mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.13, 10), std(0x55573c), -0.17, -0.02, -0.06));
+    }
+
+    // head: a steel helmet, or the commando's knitted cap comforter and blackened face
+    const head = new THREE.Group();
+    head.position.y = 0.62;
+    torso.add(head);
+    head.add(mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.08, 8), M.skin, 0, 0, 0));
+    head.add(mesh(new THREE.SphereGeometry(0.105, 16, 12), M.face, 0, 0.13, 0.01, { sy: 1.15, ry: -PI / 2 }));
+    head.add(mesh(new THREE.BoxGeometry(0.03, 0.05, 0.04), M.face, 0, 0.12, 0.11));
+    if (de) {
+      const h = m35(M.helmet);
+      h.position.set(0, 0.17, -0.005);
+      head.add(h);
+    } else {
+      head.add(mesh(new THREE.CylinderGeometry(0.1, 0.112, 0.08, 14), M.cap, 0, 0.2, 0, { rz: 0.1 }));
+      head.add(mesh(new THREE.SphereGeometry(0.1, 12, 8, 0, PI * 2, 0, PI / 2), M.cap, 0.01, 0.235, 0, { sy: 0.7, rz: 0.25 }));
+    }
+
+    // arms: shoulder, elbow, hand
+    const arms = [-1, 1].map(s => {
+      const sh = new THREE.Group();
+      sh.position.set(s * 0.22, 0.5, 0);
+      torso.add(sh);
+      sh.add(limb(0.3, 0.06, 0.052, M.tunic));
+      const el = new THREE.Group();
+      el.position.y = -0.3;
+      sh.add(el);
+      el.add(limb(0.27, 0.05, 0.042, M.tunic));
+      el.add(mesh(new THREE.SphereGeometry(0.045, 8, 6), M.skin, 0, -0.29, 0));
+      return { sh, el };
+    });
+    const [L, R] = legs;
+    const [AL, AR] = arms;
+    pelvis.position.y = 0.95;
+
+    // ---- the poses ----
+    function holdSten(x, y, z, tilt) {
+      const sten = stenSilenced();
+      sten.position.set(x, y, z);
+      sten.rotation.x = tilt;
+      torso.add(sten);
+    }
+    if (pose === "guard") {
+      // standing easy, rifle slung on the right shoulder, muzzle up, a hand on the sling
+      AR.sh.rotation.set(-0.25, 0, 0.08); AR.el.rotation.x = -1.5;
+      AL.sh.rotation.set(0.05, 0, -0.1); AL.el.rotation.x = -0.2;
+      const rifle = kar98k();
+      rifle.position.set(0.17, 0.32, -0.14);
+      rifle.rotation.set(-PI / 2 + 0.12, 0, -0.18);
+      torso.add(rifle);
+      head.rotation.y = 0.25;
+    } else if (pose === "aim") {
+      // rifle at the shoulder, aiming
+      L.hip.rotation.x = -0.3; R.hip.rotation.x = 0.25;
+      AR.sh.rotation.set(-1.25, 0, -0.35); AR.el.rotation.x = -0.6;
+      AL.sh.rotation.set(-1.45, 0, 0.45); AL.el.rotation.x = -0.15;
+      const rifle = kar98k();
+      rifle.position.set(0.06, 0.47, 0.32);
+      torso.add(rifle);
+      head.rotation.set(0.15, -0.1, 0);
+    } else if (pose === "crouch") {
+      // crouched low, moving, silenced Sten up
+      pelvis.position.y = 0.5;
+      L.hip.rotation.x = -1.55; L.knee.rotation.x = 2.35;
+      R.hip.rotation.x = -0.55; R.knee.rotation.x = 1.75; R.hip.rotation.z = 0.08;
+      torso.rotation.x = 0.5;
+      head.rotation.x = -0.45;
+      AR.sh.rotation.set(-0.95, 0, -0.15); AR.el.rotation.x = -0.75;
+      AL.sh.rotation.set(-1.35, 0, 0.35); AL.el.rotation.x = -0.35;
+      holdSten(0.03, 0.26, 0.3, -0.5);
+    } else if (pose === "run") {
+      // running: a long stride, leaning in, Sten across the body
+      pelvis.position.y = 0.88;
+      L.hip.rotation.x = -0.9; L.knee.rotation.x = 1.1;
+      R.hip.rotation.x = 0.55; R.knee.rotation.x = 0.9;
+      torso.rotation.x = 0.3;
+      head.rotation.x = -0.25;
+      AR.sh.rotation.set(-0.5, 0, -0.1); AR.el.rotation.x = -1.2;
+      AL.sh.rotation.set(-0.9, 0, 0.3); AL.el.rotation.x = -0.9;
+      holdSten(0.02, 0.28, 0.24, -0.6);
+    } else if (pose === "prone" || pose === "dead") {
+      // lying flat, face down: crawling with the Sten ahead, or dead with arms flung out
+      if (pose === "prone") {
+        AR.sh.rotation.set(-2.7, 0, -0.25); AR.el.rotation.x = 0.5;
+        AL.sh.rotation.set(-2.8, 0, 0.3); AL.el.rotation.x = 0.4;
+        L.hip.rotation.set(0, 0, 0.12); R.hip.rotation.set(-0.3, 0, -0.08); R.knee.rotation.x = 0.8;
+        if (!de) holdSten(0.02, 0.95, 0.05, -PI / 2);
+        head.rotation.x = -0.6;
+      } else {
+        AR.sh.rotation.set(-1.4, 0, -0.9); AR.el.rotation.x = -0.3;
+        AL.sh.rotation.set(-0.3, 0, 1.2);
+        L.hip.rotation.z = 0.3; R.hip.rotation.z = -0.15;
+        head.rotation.set(0, 0.9, 0.3);
+      }
+      body.rotation.x = PI / 2;
+      body.position.set(0, 0.14, -0.85);
+    }
+    root.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    return root;
+  }
+
+  // A man on his base, ready for the board
+  function figure(side, pose) {
+    const g = new THREE.Group();
+    const man = soldier(side, pose);
+    man.scale.setScalar(FIGURE_SCALE);
+    if (pose !== "dead") {
+      g.add(base(side));
+      man.position.y = BASE_TOP;
+    }
+    g.add(man);
+    return g;
+  }
+
+  // A flocked round base, the size of a square, with a thin rim in the side's colour
+  const baseCache = {};
+  function base(side) {
+    const t = textures();
+    const team = side === "de" ? 0x9aa1a6 : 0x8fc76f;
+    const g = new THREE.Group();
+    if (!baseCache.mats) {
+      baseCache.mats = [std(0x2a2419), std(0xffffff, 1, { map: t.baseFlock }), std(0x2a2419)];
+      baseCache.geo = new THREE.CylinderGeometry(0.3, 0.32, 0.05, 28);
+      baseCache.tuft = new THREE.ConeGeometry(0.012, 0.1, 4);
+      baseCache.tuftMat = std(0x9a9a4a);
+      baseCache.stone = new THREE.DodecahedronGeometry(0.03);
+      baseCache.stoneMat = std(0x77746c);
+    }
+    g.add(mesh(baseCache.geo, baseCache.mats, 0, 0.025, 0));
+    const s = Math.floor(rnd() * 1000);
+    [[0.2, 0.1], [-0.18, -0.13]].forEach(([x, z], i) => {
+      for (let k = 0; k < 4; k++) g.add(mesh(baseCache.tuft, baseCache.tuftMat, x + ((s + k * 7) % 5 - 2) * 0.01, 0.09, z + ((s + k * 3) % 5 - 2) * 0.01, { rx: (k - 1.5) * 0.25, rz: (i - 0.5) * 0.4, shadow: false }));
+    });
+    g.add(mesh(baseCache.stone, baseCache.stoneMat, -0.16, 0.06, 0.17, { shadow: false }));
+    g.add(mesh(new THREE.TorusGeometry(0.31, 0.008, 6, 36), std(team, 0.5, { emissive: team, emissiveIntensity: 0.3 }), 0, 0.006, 0, { rx: PI / 2, shadow: false }));
+    return g;
+  }
+
+  // =====================================================================
+  // Scenery
+  // =====================================================================
+  function prism(w, d, h, mat) {
+    const tri = new THREE.Shape([new THREE.Vector2(-d / 2, 0), new THREE.Vector2(d / 2, 0), new THREE.Vector2(0, h)]);
+    const geo = new THREE.ExtrudeGeometry(tri, { depth: w, bevelEnabled: false });
+    geo.rotateY(PI / 2);
+    geo.translate(-w / 2, 0, 0);
+    return mesh(geo, mat);
+  }
+
+  // A wooden barrack hut on a brick footing, tar-paper roof, lit windows facing the camera, a stove chimney.
+  // w along x, d along z, centred on 0; doorX is where the door is along the front (default: near the right end).
+  // Every material is see-through-able so the hut can fade.
+  function barrackHut(w, d, doorX) {
+    if (doorX === undefined) doorX = w / 2 - 0.45;
+    const t = textures();
+    const g = new THREE.Group();
+    const H = 1.25;
+    const fade = m => { m.transparent = true; return m; };
+    const planks = fade(std(0xffffff, 0.9, { map: t.planks }));
+    const brick = fade(std(0xffffff, 1, { map: t.brick }));
+    const tar = fade(std(0xffffff, 0.95, { map: t.tar }));
+    const frame = fade(std(0x2a1e12));
+    const door = fade(std(0x3a2a18));
+    const lit = fade(new THREE.MeshBasicMaterial({ color: 0xffc870 }));
+    const dim = fade(new THREE.MeshBasicMaterial({ color: 0x6a5a40 }));
+    const iron = fade(std(0x333333, 0.5, { metalness: 0.5 }));
+    g.add(mesh(new THREE.BoxGeometry(w - 0.1, 0.18, d - 0.1), brick, 0, 0.09, 0));
+    g.add(mesh(new THREE.BoxGeometry(w - 0.16, H - 0.18, d - 0.16), planks, 0, 0.18 + (H - 0.18) / 2, 0));
+    const roof = prism(w + 0.2, d + 0.25, 0.75, tar);
+    roof.position.y = H;
+    g.add(roof);
+    // windows along the front, every other one lit; the door at the right
+    const front = d / 2 - 0.07;
+    const count = Math.max(2, Math.floor(w / 1.1));
+    for (let i = 0; i < count; i++) {
+      const x = -w / 2 + 0.6 + i * ((w - 1.6) / Math.max(1, count - 1));
+      if (Math.abs(x - doorX) < 0.5) continue;
+      g.add(mesh(new THREE.BoxGeometry(0.38, 0.34, 0.03), frame, x, 0.75, front + 0.01));
+      g.add(mesh(new THREE.PlaneGeometry(0.3, 0.26), i % 2 ? dim : lit, x, 0.75, front + 0.03, { shadow: false }));
+      g.add(mesh(new THREE.BoxGeometry(0.02, 0.26, 0.01), frame, x, 0.75, front + 0.035));
+    }
+    g.add(mesh(new THREE.BoxGeometry(0.42, 0.8, 0.04), door, doorX, 0.58, front + 0.02));
+    g.add(mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.6, 10), iron, -w / 2 + 0.5, H + 0.7, -0.25));
+    return g;
+  }
+
+  function crate() {
+    const t = textures();
+    return mesh(new THREE.BoxGeometry(0.78, 0.78, 0.78), std(0xffffff, 0.9, { map: t.crate }), 0, 0.39, 0, { ry: (rnd() - 0.5) * 0.3 });
+  }
+
+  // A layered pine
+  function pine() {
+    const g = new THREE.Group();
+    const s = 0.9 + rnd() * 0.45;
+    g.add(mesh(new THREE.CylinderGeometry(0.05, 0.09, 0.8 * s, 7), std(0x3a2a1c), 0, 0.4 * s, 0));
+    [[0.62, 0.9, 0.55], [0.5, 0.8, 1.0], [0.36, 0.7, 1.4], [0.2, 0.5, 1.75]].forEach(([r, h, y], k) => {
+      g.add(mesh(new THREE.ConeGeometry(r * s, h * s, 9), std(k % 2 ? 0x1f3b26 : 0x173020, 0.9), (rnd() - 0.5) * 0.05, y * s, 0, { ry: rnd() * PI }));
+    });
+    return g;
+  }
+
+  // A rough wooden fence post
+  function post() {
+    return mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.1, 7), std(0x5a4630), (rnd() - 0.5) * 0.04, 0.55, 0, { rz: (rnd() - 0.5) * 0.08 });
+  }
+
+  // A strand of barbed wire sagging between two points
+  const wireMat = () => std(0x6a6a66, 0.4, { metalness: 0.7 });
+  function wire(a, b, mat, sag) {
+    const pts = [];
+    for (let i = 0; i <= 8; i++) {
+      const t = i / 8;
+      pts.push(new THREE.Vector3(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t - Math.sin(t * PI) * sag, a.z + (b.z - a.z) * t));
+    }
+    return mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 10, 0.008, 4), mat, 0, 0, 0, { shadow: false });
+  }
+
+  // Grass tufts scattered over the mat: one instanced mesh, skipping squares `skip(c, r)` says no to
+  function tufts(D, skip, count) {
+    const geo = new THREE.ConeGeometry(0.014, 0.12, 4);
+    const mat = std(0x8a8a44);
+    const inst = new THREE.InstancedMesh(geo, mat, count * 5);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(1, 1, 1);
+    let n = 0;
+    for (let i = 0; i < count; i++) {
+      const gx = rnd() * D.COLS, gy = rnd() * D.ROWS;
+      if (skip(Math.floor(gx), Math.floor(gy))) continue;
+      for (let k = 0; k < 5; k++) {
+        p.set(gx - D.COLS / 2 + (rnd() - 0.5) * 0.07, 0.05, gy - D.ROWS / 2 + (rnd() - 0.5) * 0.07);
+        e.set((rnd() - 0.5) * 0.7, 0, (rnd() - 0.5) * 0.7);
+        q.setFromEuler(e);
+        s.set(1, 0.7 + rnd() * 0.6, 1);
+        m.compose(p, q, s);
+        inst.setMatrixAt(n++, m);
+      }
+    }
+    inst.count = n;
+    inst.receiveShadow = true;
+    return inst;
+  }
+
+  return { FIGURE_SCALE, BASE_TOP, std, mesh, textures, groundTexture, soldier, figure, base, barrackHut, crate, pine, post, wire, wireMat, tufts };
+})();

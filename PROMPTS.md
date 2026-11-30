@@ -34,4 +34,11 @@ Each of Steve's prompts about the game, in short, and what was done.
   - Figures: A now, B simple sculpt (jointed, posed), C painted miniature (M35 helmet, jackboots, pouches, Kar98k; Denison smock, cap comforter, blackened face, webbing, silenced Sten), D as C but 1.4 times bigger
   - Bases: 1 black round with a rim in the side's colour, 2 flocked round with tufts, 3 square scenic mud, 4 no base with a faint ring
   - Ground and scenery: A now, B wargames table (flocked mat, wooden barrack hut, wooden posts, layered pines, crates), C realistic (muddy gravel with puddles, brick and plaster HQ with sandbags, concrete posts with concertina wire, pines and a birch, oil drums)
-- Nothing in the game changed yet: waiting for Steve's picks
+- Steve picked: figures C (painted miniatures, true scale), bases 2 (flocked round), scenery B (wargames table)
+
+## 6. The picked looks in the game (v2)
+
+- Built into the game: `js/models.js` (the men, bases, huts, crates, pines, posts and wire); `board3d.js` uses it
+- Commandos: crawling lies flat with the Sten ahead, sneaking crouches, running strides. Guards: rifle slung while calm or wondering, at the shoulder once alerted. Bodies lie face down with no base
+- The board: a flocked mat with worn dirt paths (`paths` in data.js, just to look at) and grass tufts, darker grass outside the wire; wooden barrack huts with lit windows (the HQ's door by the safe, the barracks' where men come out); rough wooden posts with sagging barbed wire; layered pines; wooden crates; a lamp with a shade
+- Rules unchanged: 23 rule tests pass; screenshots 03 from a visible browser
