@@ -61,3 +61,12 @@ Each of Steve's prompts about the game, in short, and what was done.
 - **Guards hunt, not know**: once the alarm is up, guards shoot only men they can see; otherwise they go to the nearest place someone was last seen or heard (`st.leads`: what alerted guards saw, the dog's barks, noises), search it, and drop it if nobody's there; with no leads they walk their rounds or look about. The searchlight swings to the nearest lead
 - Tests: 28 rule tests pass (5 new), the random games now throw stones and use overwatch too; screenshots 05 from a visible browser
 - Assumptions: the numbers (stone range 6, noise 3, the lamp shot needing the gun's usual roll) are first guesses
+
+## 9. Dawn is coming (v5)
+
+- Steve: no time to look, what else can we do? Of four ideas (dawn, sentries checking in, stealing a uniform, weather) he picked dawn
+- The raid has 20 rounds, 8 minutes each from 02:40 (the top bar shows the round, the clock and "Dawn in N rounds"). Not out by the end of round 20 and the mission fails
+- Over the last 5 rounds the sky lightens (the picture brightens too) and a guard sees anyone 1 square further each round: 4 squares in round 16, up to 8 in round 20. His close cone on the board grows with it
+- Also: the briefing card now centres safely however tall it is
+- Tests: 31 rule tests pass (3 new); screenshots 06 from a visible browser
+- Assumptions: 20 rounds, 5 of them lightening, 8 minutes a round; the ideas not picked (sentries checking in, stealing a uniform, weather) are kept on the to-do list

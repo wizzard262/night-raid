@@ -367,6 +367,30 @@ test("once the alarm is up, guards hunt where they last saw you, not where you a
   assert.ok(Math.hypot(g1.c - 6, g1.r - 3) < d0, "Sentry 1 went towards the lead");
 });
 
+test("dawn: the mission fails if you're not out by the end of the last round", () => {
+  const st = game();
+  clearSquad(st, []);
+  st.round = Rules.D.DAWN_ROUND;
+  Rules.endTurn(st);
+  assert.ok(st.over && !st.over.win);
+  assert.ok(/Dawn/.test(st.over.why));
+});
+
+test("as dawn comes the guards see anyone a square further each round", () => {
+  const st = game();
+  const g = T.guard(st, "3"); // 14,6 looking west
+  // five squares off, sneaking in the dark: unseen at night
+  assert.ok(!Rules.canSee(st, g, 9, 6, { run: false }));
+  st.round = Rules.D.DAWN_ROUND - Rules.D.DAWN_LIGHT_ROUNDS + 2; // two rounds of light: he sees 5 squares
+  assert.ok(Rules.canSee(st, g, 9, 6, { run: false }));
+});
+
+test("the clock starts at 02:40 and dawn comes at the last round", () => {
+  assert.strictEqual(Rules.clock(1), "02:40");
+  assert.strictEqual(Rules.clock(2), "02:48");
+  assert.strictEqual(Rules.clock(Rules.D.DAWN_ROUND), "05:12");
+});
+
 // ---- run ----
 const only = process.argv[2] || "";
 let pass = 0, fail = 0;

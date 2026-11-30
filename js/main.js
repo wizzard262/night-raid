@@ -1,7 +1,7 @@
 // Night Raid: start-up, the bottom bar, the menu on a man, clicks, keys and the turn flow.
 // Layout (Steve, 2026-11-30, like Hedgerow): the board fills the screen, the bars are along the bottom,
 // and every order is on a menu that pops up beside the man you click.
-const VERSION = 4;
+const VERSION = 5;
 
 var Game = (function () {
   const D = DATA;
@@ -125,7 +125,10 @@ var Game = (function () {
 
   function renderBars() {
     // round and turn
-    $("round").textContent = "Round " + st.round;
+    $("round").textContent = "Round " + st.round + " · " + Rules.clock(st.round);
+    const left = D.DAWN_ROUND - st.round + 1;
+    $("dawn").textContent = left > 1 ? "Dawn in " + left + " rounds" : "Last round before dawn";
+    $("dawn").className = "pill" + (Rules.dawnLight(st) > 0 ? " warnp" : "");
     $("phase").textContent = busy ? "Guards move" : "Commandos move";
     $("phase").className = busy ? "pill guards" : "pill now";
 

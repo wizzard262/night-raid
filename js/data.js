@@ -75,6 +75,12 @@ var DATA = {
   PAPERS_NOISE: 1,   // opening the safe
   SCUFFLE: 1,        // a knife kill from the front
 
+  // ---- Dawn (Steve, 2026-11-30) ----
+  DAWN_ROUND: 20,        // out by the end of this round, or the mission fails
+  DAWN_LIGHT_ROUNDS: 5,  // over the last this-many rounds the sky lightens: guards see anyone 1 square further each round
+  START_TIME: 160,       // 02:40, in minutes after midnight
+  ROUND_MINUTES: 8,      // each round
+
   // ---- Tricks (Steve, 2026-11-30) ----
   STONE_RANGE: 6,    // squares a man can throw a stone
   STONE_NOISE: 3,    // how far its clatter carries: guards who hear it go to look

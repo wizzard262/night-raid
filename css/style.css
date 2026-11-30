@@ -28,6 +28,7 @@ h1 { font-family: var(--f-type); font-weight: 400; font-size: 1.9rem; letter-spa
 .pill { font-family: var(--f-head); font-weight: 600; text-transform: uppercase; letter-spacing: .08em; padding: 6px 10px; border: 1px solid var(--line); border-radius: 3px; color: var(--muted); }
 .pill.now { background: var(--tommy); border-color: var(--tommy); color: var(--night); }
 .pill.guards { background: #59606a; border-color: #59606a; color: var(--ink); }
+.pill.warnp { border-color: var(--amber); color: var(--amber); }
 
 .main { display: grid; grid-template-columns: minmax(0, 1fr) 350px; gap: 12px; min-height: 0; }
 .stage { position: relative; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; background: #0b100d; min-height: 0; }
@@ -119,8 +120,8 @@ h1 { font-family: var(--f-type); font-weight: 400; font-size: 1.9rem; letter-spa
 
 #ver { position: fixed; right: 10px; top: 4px; font-family: var(--f-head); color: var(--muted); font-size: .8rem; }
 
-.overlay { position: fixed; inset: 0; background: rgba(6,9,7,.78); display: grid; place-items: center; padding: 16px; z-index: 10; overflow-y: auto; }
-.sheet { max-width: 860px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 22px 26px; display: grid; gap: 12px; }
+.overlay { position: fixed; inset: 0; background: rgba(6,9,7,.78); display: flex; padding: 16px; z-index: 10; overflow-y: auto; }
+.sheet { margin: auto; max-width: 860px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 22px 26px; display: grid; gap: 12px; }
 .sheet.small { max-width: 460px; text-align: center; }
 .sheet h1 { font-size: 2.4rem; }
 .sheet h1.win { color: var(--tommy); }

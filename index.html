@@ -7,7 +7,7 @@
 <meta name="description" content="A stealth game: four commandos slip into a German radar post at night.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Special+Elite&family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="css/style.css?v=4">
+<link rel="stylesheet" href="css/style.css?v=5">
 </head>
 <body>
 <div class="app">
@@ -18,6 +18,7 @@
     </div>
     <div class="bar">
       <span class="pill" id="round">Round 1</span>
+      <span class="pill" id="dawn">Dawn in 20 rounds</span>
       <span class="pill now" id="phase">Commandos move</span>
       <button class="btn small on" type="button" id="viewTilt"><b>Tilted</b></button>
       <button class="btn small" type="button" id="viewTop"><b>Top-down</b> <kbd>T</kbd></button>
@@ -50,7 +51,7 @@
     </section>
     <button class="end" type="button" id="endTurn">End turn<span>the guards move</span><kbd>E</kbd></button>
   </footer>
-  <div id="ver">v4</div>
+  <div id="ver">v5</div>
 </div>
 
 <div class="overlay" id="startScreen">
@@ -63,6 +64,7 @@
         <li><b>Your turn:</b> click a man and his orders pop up beside him: pick a pace, then click a green square to go, or knife, shoot, take the papers, set the charge. Each man can move once and do one thing. Then press <b>End turn</b> and every guard moves.</li>
         <li><b>Pace:</b> crawl 2 squares (silent), sneak 4 (heard 1 square away), run 8 (heard 3 away, and seen further off).</li>
         <li><b>Hover</b> over a square before you click: it tells you who would see or hear you.</li>
+        <li><b>Dawn</b> comes after 20 rounds (05:12). Over the last 5 the sky lightens and the guards see further each round. Be out by then.</li>
       </ul>
       <ul>
         <li><b>Grey cones</b> show what each guard sees. Close up he sees anyone. Further off he only sees runners, or men in the light (the lamp and the searchlight).</li>
@@ -86,11 +88,11 @@
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="js/data.js?v=4"></script>
-<script src="js/rules.js?v=4"></script>
-<script src="js/sound.js?v=4"></script>
-<script src="js/models.js?v=4"></script>
-<script src="js/board3d.js?v=4"></script>
-<script src="js/main.js?v=4"></script>
+<script src="js/data.js?v=5"></script>
+<script src="js/rules.js?v=5"></script>
+<script src="js/sound.js?v=5"></script>
+<script src="js/models.js?v=5"></script>
+<script src="js/board3d.js?v=5"></script>
+<script src="js/main.js?v=5"></script>
 </body>
 </html>

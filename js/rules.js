@@ -184,6 +184,17 @@ var Rules = (function () {
 
   const isLit = (st, c, r) => inLamp(st, c, r) || inBeam(st, c, r);
 
+  // How light the sky is: 0 all night, then 1 more each round over the last few before dawn
+  function dawnLight(st) {
+    return Math.max(0, st.round - (D.DAWN_ROUND - D.DAWN_LIGHT_ROUNDS));
+  }
+
+  // The time on the clock at the start of a round, as "03:04"
+  function clock(round) {
+    const mins = D.START_TIME + (round - 1) * D.ROUND_MINUTES;
+    return String(Math.floor(mins / 60)).padStart(2, "0") + ":" + String(mins % 60).padStart(2, "0");
+  }
+
   // Can guard g see the square (c, r)? opts.run: the man there is running; opts.body: it's a body
   function canSee(st, g, c, r, opts) {
     opts = opts || {};
@@ -202,7 +213,8 @@ var Rules = (function () {
     if (d < 0.01) return true;
     if (angDiff(angleTo(e, t), g.face) > D.SIGHT_HALF) return false;
     if (!los(e, t)) return false;
-    if (d <= D.CLOSE + 0.5) return true;
+    // close up he sees anyone; as dawn comes, a square further each round
+    if (d <= D.CLOSE + dawnLight(st) + 0.5) return true;
     const lit = isLit(st, c, r);
     if (d <= D.MID + 0.5) return lit || st.alarm || (!!opts.run && !opts.body);
     return lit && d <= D.FAR + 0.5;
@@ -1024,6 +1036,12 @@ var Rules = (function () {
     if (st.alarm) reinforce(st);
     checkEnd(st);
     if (st.over) return true;
+    // dawn: out by now, or it's over
+    if (st.round >= D.DAWN_ROUND) {
+      st.over = { win: false, why: "Dawn breaks over the camp and the squad is caught inside. The raid has failed." };
+      say(st, "Dawn. Too late.", "bad");
+      return true;
+    }
     st.round++;
     st.phase = "commandos";
     st.squad.forEach(m => {
@@ -1032,7 +1050,9 @@ var Rules = (function () {
       m.overwatch = false;
       if (m.dragging) m.pace = "crawl";
     });
-    say(st, "Round " + st.round + ".", "round");
+    say(st, "Round " + st.round + ": " + clock(st.round) + ".", "round");
+    if (dawnLight(st) === 1) say(st, "The sky is starting to lighten. The guards can see further each round now.", "warn");
+    if (st.round === D.DAWN_ROUND) say(st, "Last round before dawn: get everyone out now.", "bad");
     return true;
   }
 
@@ -1076,7 +1096,7 @@ var Rules = (function () {
   return {
     D, key, newGame, reachable, pathFrom, previewMove, setPace, moveCommando, actions,
     knife, shoot, takePapers, setCharge, drag, drop, endTurn,
-    throwStone, stoneCells, previewStone, overwatch,
+    throwStone, stoneCells, previewStone, overwatch, dawnLight, clock,
     canSee, inBeam, inLamp, isLit, blocksSight, blocksMove, isOutside, eye, alertLevel,
     angleTo, centre,
     _test: { alert, lookAround, bodiesCheck, noise, guard, man }

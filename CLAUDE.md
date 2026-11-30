@@ -27,6 +27,7 @@
   - The dog walks behind its handler and smells anyone within 2 squares, any direction: it barks and the handler is alerted. The tower guard watches the searchlight's beam, which sweeps each guards' turn
   - Once the alarm is up, guards shoot (5+ kills) anyone they can see within 8 squares, and two men a turn come out of the barracks (six at most)
   - Bodies can be dragged (crawl only, the body one square behind)
+  - Dawn (Steve, 2026-11-30): 20 rounds from 02:40, 8 minutes each; over the last 5 the guards see anyone 1 square further each round; not out by then and the mission fails (`DAWN_ROUND`, `dawnLight` in rules.js)
   - Tricks (Steve, 2026-11-30): throw a stone (6 squares, noise 3 where it lands); shoot out the lamp (darkens the yard); overwatch (a gunman fires at the first guard who steps into his view in the guards' turn)
   - Once the alarm is up the guards hunt by leads (`st.leads`: last seen or heard), not by knowing where everyone is
   - Win: papers carried by a living man, charge set, every living man outside the wire. Rated Ghosts (no alarm, nobody lost), Quiet (no alarm) or Loud. Lose: everyone dead, or the sapper dead before the charge is set

@@ -173,10 +173,12 @@ var Board = (function () {
   // The camp (built once)
   // =====================================================================
   const hutObjs = [];
-  let lampParts = [];       // the lamp's bulb, light and pool: off once it's shot out
+  let lampParts = [];
+  let sky = null;           // the sky's light: brightens as dawn comes       // the lamp's bulb, light and pool: off once it's shot out
 
   function buildCamp() {
-    scene.add(new THREE.HemisphereLight(0x6f86a8, 0x14180f, 0.55));
+    sky = new THREE.HemisphereLight(0x6f86a8, 0x14180f, 0.55);
+    scene.add(sky);
     const moon = new THREE.DirectionalLight(0x9fb4d8, 0.55);
     moon.position.set(-10, 18, -6);
     moon.castShadow = true;
@@ -499,6 +501,12 @@ var Board = (function () {
     // the papers lying on the ground, the papers and charge rings
     papersMark.visible = st.papers.where === "safe";
     lampParts.forEach(o => { o.visible = st.lampOn; });
+    // dawn: the sky and the light brighten over the last rounds
+    const dawn = Rules.dawnLight(st) / D.DAWN_LIGHT_ROUNDS;
+    sky.intensity = 0.55 + dawn * 0.6;
+    sky.color.setHex(dawn > 0 ? 0x9fb0c8 : 0x6f86a8);
+    scene.background.setRGB(0.043 + dawn * 0.2, 0.063 + dawn * 0.22, 0.051 + dawn * 0.3);
+    scene.fog.color.copy(scene.background);
     chargeMark.material.color.setHex(st.charge ? COL.tommy : COL.red);
     if (st.papers.where === "ground") {
       dropped.visible = true;
@@ -521,7 +529,7 @@ var Board = (function () {
       const col = g.state === "calm" ? 0xb8c0c6 : (g.state === "suspicious" ? COL.amber : COL.red);
       const ox = g.c + 0.5, oy = g.r + 0.5;
       coneGroup.add(flatShape(conePts(ox, oy, g.face, D.SIGHT_HALF, D.MID + 0.5), col, 0.07, 0.025));
-      coneGroup.add(flatShape(conePts(ox, oy, g.face, D.SIGHT_HALF, D.CLOSE + 0.5), col, 0.13, 0.03));
+      coneGroup.add(flatShape(conePts(ox, oy, g.face, D.SIGHT_HALF, D.CLOSE + Rules.dawnLight(st) + 0.5), col, 0.13, 0.03));
     });
     // the dog's nose
     if (st.dog.alive) {
