@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Night Raid</title>
+<meta name="description" content="A stealth game: four commandos slip into a German radar post at night.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Special+Elite&family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/style.css?v=1">
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="title">
+      <h1>Night Raid</h1>
+      <div class="op">Operation Nightjar · coastal radar post, Normandy · 02:40</div>
+    </div>
+    <div class="bar">
+      <span class="pill" id="round">Round 1</span>
+      <span class="pill now" id="phase">Commandos move</span>
+      <button class="btn small on" type="button" id="viewTilt"><b>Tilted</b></button>
+      <button class="btn small" type="button" id="viewTop"><b>Top-down</b> <kbd>T</kbd></button>
+      <button class="btn small" type="button" id="sound"><b>Sound on</b></button>
+      <button class="btn small" type="button" id="help"><b>How to play</b></button>
+    </div>
+  </header>
+
+  <div class="main">
+    <div class="stage" id="stage">
+      <div class="banner" id="banner"></div>
+    </div>
+
+    <aside class="panel">
+      <section class="card">
+        <h2>Camp alert</h2>
+        <div class="ladder" id="ladder">
+          <div>Calm</div><div class="s">Suspicious</div><div class="a">Alerted</div><div class="x">Alarm</div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>The job</h2>
+        <ul class="job" id="job"></ul>
+      </section>
+
+      <section class="card">
+        <h2>Squad</h2>
+        <div class="squad" id="squad"></div>
+      </section>
+
+      <section class="card">
+        <h2 id="ordersFor">Orders</h2>
+        <div class="btns three" id="paces"></div>
+        <div class="btns three" id="acts"></div>
+        <div class="targets" id="targets"></div>
+        <div class="readout" id="readout"></div>
+        <button class="end" type="button" id="endTurn">End turn: the guards move <kbd>E</kbd></button>
+      </section>
+
+      <section class="card">
+        <h2>What happened</h2>
+        <ul class="log" id="log"></ul>
+      </section>
+    </aside>
+  </div>
+  <div id="ver">v1</div>
+</div>
+
+<div class="overlay" id="startScreen">
+  <div class="sheet">
+    <h1>Night Raid</h1>
+    <p class="op">Operation Nightjar · coastal radar post, Normandy · 02:40</p>
+    <p class="brief">Four commandos are lying in the woods by the wire. The sapper has already cut a gap. Take the radar papers from the HQ safe, set a charge on the dish and get everyone back out through the gap. Do it without the alarm if you can.</p>
+    <div class="cols">
+      <ul>
+        <li><b>Your turn:</b> each man can move once and do one thing (knife, shoot, take the papers, set the charge). Then press <b>End turn</b> and every guard moves.</li>
+        <li><b>Pace:</b> crawl 2 squares (silent), sneak 4 (heard 1 square away), run 8 (heard 3 away, and seen further off).</li>
+        <li><b>Hover</b> over a square before you click: it tells you who would see or hear you.</li>
+      </ul>
+      <ul>
+        <li><b>Grey cones</b> show what each guard sees. Close up he sees anyone. Further off he only sees runners, or men in the light (the lamp and the searchlight).</li>
+        <li><b>A guard who hears you</b> turns round at once. <b>A guard who sees you</b> (or a body) shouts, then fires his rifle in his next turn and the alarm goes up, unless you silence him first.</li>
+        <li><b>Knife from behind</b>: silent, never fails. From the front it needs a roll. <b>The dog</b> smells anyone 2 squares away.</li>
+      </ul>
+    </div>
+    <p class="keys">Keys: <kbd>1</kbd>–<kbd>4</kbd> pick a man · <kbd>C</kbd> <kbd>S</kbd> <kbd>R</kbd> pace · <kbd>K</kbd> knife · <kbd>F</kbd> fire · <kbd>E</kbd> end turn · <kbd>T</kbd> top-down view · drag to turn the camera</p>
+    <button class="go" type="button" id="start"><b>Start the raid</b></button>
+  </div>
+</div>
+
+<div class="overlay" id="endScreen" hidden>
+  <div class="sheet small">
+    <h1 id="endTitle">Mission complete</h1>
+    <p id="endWhy"></p>
+    <div class="stats" id="endStats"></div>
+    <button class="go" type="button" id="again"><b>Play again</b></button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="js/data.js?v=1"></script>
+<script src="js/rules.js?v=1"></script>
+<script src="js/sound.js?v=1"></script>
+<script src="js/board3d.js?v=1"></script>
+<script src="js/main.js?v=1"></script>
+</body>
+</html>

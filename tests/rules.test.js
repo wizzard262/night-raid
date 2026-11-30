@@ -1,0 +1,310 @@
+// Tests for the rules (js/rules.js). Run with: node tests/rules.test.js
+// Optional: node tests/rules.test.js "<words>" runs only the tests whose names contain those words
+const assert = require("assert");
+const Rules = require("../js/rules.js");
+const T = Rules._test;
+
+const tests = [];
+function test(name, run) { tests.push({ name, run }); }
+
+// A fresh game with the searchlight pointing away (north-east, over the barracks) so it lights nothing in the way
+function game() {
+  const st = Rules.newGame(1);
+  st.beam = 300;
+  return st;
+}
+// Put a man straight onto a square
+function place(st, id, c, r, pace) {
+  const m = T.man(st, id);
+  m.c = c; m.r = r;
+  if (pace) m.pace = pace;
+  return m;
+}
+// Move every other man out of the way, outside the wire
+function clearSquad(st, keep) {
+  let row = 2;
+  st.squad.forEach(m => { if (!keep.includes(m.id)) { m.c = 0; m.r = row++; } });
+}
+
+test("the wire only opens at the cut gap", () => {
+  const st = game();
+  clearSquad(st, ["A"]);
+  place(st, "A", 1, 5, "crawl");
+  const reach = Rules.reachable(st, T.man(st, "A"));
+  assert.ok(!reach.has("3,5") && !reach.has("3,4") && !reach.has("3,6"), "no way through the wire at row 5");
+  place(st, "A", 1, 10, "sneak");
+  const reach2 = Rules.reachable(st, T.man(st, "A"));
+  assert.ok(reach2.has("3,10"), "through the gap");
+});
+
+test("a knife from behind is silent and always works", () => {
+  const st = game();
+  clearSquad(st, ["D"]);
+  place(st, "D", 6, 11, "crawl"); // Sentry 1 is at 6,12 looking south: Doyle is behind him
+  const t = Rules.actions(st, "D").knife.find(x => x.id === "1");
+  assert.ok(t && t.sure);
+  const res = Rules.knife(st, "D", "1");
+  assert.ok(res.killed);
+  assert.strictEqual(T.guard(st, "1").state, "dead");
+  assert.strictEqual(st.bodies.length, 1);
+  assert.ok(st.guards.every(g => g.state === "calm" || g.state === "dead"), "nobody heard it");
+});
+
+test("a knife from the front needs a roll; a miss makes him shout", () => {
+  const st = game();
+  clearSquad(st, ["A"]);
+  place(st, "A", 6, 13, "crawl"); // in front of Sentry 1
+  // he'd see Ashby there, so turn him away for the set-up
+  const g = T.guard(st, "1");
+  g.face = 270;
+  place(st, "A", 6, 11);
+  g.face = 270; // now facing Ashby (north)
+  const t = Rules.actions(st, "A").knife.find(x => x.id === "1");
+  assert.ok(t && !t.sure && t.need === 4);
+  st.forceDice = [2];
+  const res = Rules.knife(st, "A", "1");
+  assert.ok(!res.killed);
+  assert.strictEqual(g.state, "alerted");
+});
+
+test("the knife man's +1 makes a front knife 3+", () => {
+  const st = game();
+  clearSquad(st, ["D"]);
+  place(st, "D", 6, 11, "crawl");
+  T.guard(st, "1").face = 270;
+  st.forceDice = [3];
+  const res = Rules.knife(st, "D", "1");
+  assert.ok(res.killed);
+});
+
+test("a sneaking step beside a guard is heard: he turns round and sees you", () => {
+  const st = game();
+  clearSquad(st, ["A"]);
+  place(st, "A", 6, 10, "sneak"); // Sentry 1 at 6,12 looks south
+  const res = Rules.moveCommando(st, "A", 6, 11);
+  assert.ok(res.ok && res.spotted);
+  assert.strictEqual(T.guard(st, "1").state, "alerted");
+});
+
+test("crawling up behind a guard is silent", () => {
+  const st = game();
+  clearSquad(st, ["D"]);
+  place(st, "D", 6, 9, "crawl");
+  const res = Rules.moveCommando(st, "D", 6, 11);
+  assert.ok(res.ok && !res.spotted);
+  assert.strictEqual(T.guard(st, "1").state, "calm");
+});
+
+test("at mid range a guard sees runners but not sneakers", () => {
+  const st = game();
+  const g = T.guard(st, "3"); // 14,6 looking west along the HQ front
+  assert.ok(!Rules.canSee(st, g, 8, 6, { run: false }));
+  assert.ok(Rules.canSee(st, g, 8, 6, { run: true }));
+  assert.ok(Rules.canSee(st, g, 12, 6, { run: false }), "close: sees anyone");
+});
+
+test("anyone in the lamp light is seen at mid range", () => {
+  const st = game();
+  const g = T.guard(st, "3");
+  g.c = 14; g.r = 11; g.face = 270; // looking north towards the lamp
+  assert.ok(Rules.inLamp(12, 8));
+  assert.ok(Rules.canSee(st, g, 12, 7, { run: false }) || Rules.canSee(st, g, 13, 7, { run: false }));
+});
+
+test("walls and crates block sight", () => {
+  const st = game();
+  const g = T.guard(st, "2");
+  g.c = 12; g.r = 10; g.face = 180; // crates at 10,10 and 9,10 between him and 7,10
+  assert.ok(!Rules.canSee(st, g, 7, 10, { run: true }));
+});
+
+test("an alerted guard fires in the guards' turn and the alarm goes up", () => {
+  const st = game();
+  clearSquad(st, []);
+  const g = T.guard(st, "3");
+  T.alert(st, g, 8, 6, "something");
+  Rules.endTurn(st);
+  assert.ok(st.alarm);
+});
+
+test("silencing an alerted guard before the guards' turn stops the alarm", () => {
+  const st = game();
+  clearSquad(st, ["A"]);
+  const g = T.guard(st, "1");
+  g.face = 270;
+  place(st, "A", 6, 9, "sneak");
+  T.alert(st, g, 6, 9, "Capt. Ashby");
+  st.forceDice = [6];
+  const res = Rules.shoot(st, "A", "1");
+  assert.ok(res.killed);
+  // move Ashby back out of sight of anyone else
+  place(st, "A", 0, 9);
+  st.guards.forEach(x => { if (x.state === "alerted") x.state = "calm"; }); // only the shout's echoes, not the test
+  Rules.endTurn(st);
+  assert.ok(!st.alarm);
+});
+
+test("the dog smells a man two squares away and its handler is alerted", () => {
+  const st = game();
+  clearSquad(st, ["M"]);
+  place(st, "M", 21, 11, "crawl");
+  Rules.moveCommando(st, "M", 21, 13);
+  assert.strictEqual(T.guard(st, "4").state, "alerted");
+});
+
+test("a guard who sees a body is alerted", () => {
+  const st = game();
+  clearSquad(st, ["D"]);
+  place(st, "D", 6, 11, "crawl");
+  Rules.knife(st, "D", "1");
+  place(st, "D", 0, 13);
+  const g2 = T.guard(st, "2");
+  g2.c = 6; g2.r = 9; g2.face = 90; // three squares north of the body, looking at it
+  T.bodiesCheck(st);
+  assert.strictEqual(g2.state, "alerted");
+});
+
+test("the searchlight's guard sees anyone in the beam", () => {
+  const st = game();
+  clearSquad(st, ["A"]);
+  place(st, "A", 12, 9, "crawl");
+  st.beam = Rules.angleTo({ x: 20, y: 7 }, { x: 12.5, y: 9.5 });
+  assert.ok(Rules.inBeam(st, 12, 9));
+  const tg = st.guards.find(g => g.tower);
+  T.lookAround(st, tg);
+  assert.strictEqual(tg.state, "alerted");
+});
+
+test("dragging a body means crawling", () => {
+  const st = game();
+  clearSquad(st, ["D"]);
+  place(st, "D", 6, 11, "crawl");
+  Rules.knife(st, "D", "1");
+  assert.ok(Rules.drag(st, "D"));
+  assert.ok(!Rules.setPace(st, "D", "run"));
+  const reach = Rules.reachable(st, T.man(st, "D"));
+  const far = Math.max(...[...reach.values()].map(n => n.d));
+  assert.strictEqual(far, 2);
+});
+
+test("a dragged body follows one square behind", () => {
+  const st = game();
+  clearSquad(st, ["D"]);
+  place(st, "D", 6, 11, "crawl");
+  Rules.knife(st, "D", "1");
+  st.squad.forEach(m => { m.moved = false; });
+  Rules.drag(st, "D");
+  Rules.moveCommando(st, "D", 6, 13);
+  const b = st.bodies[0];
+  const d = T.man(st, "D");
+  const walked = d.path;
+  // the body is on the square Doyle came from on his last step
+  assert.deepStrictEqual([b.c, b.r], walked.length > 1 ? walked[walked.length - 2] : [6, 11]);
+});
+
+test("guards walk their round two squares a turn", () => {
+  const st = game();
+  clearSquad(st, []);
+  Rules.endTurn(st);
+  const g = T.guard(st, "1");
+  assert.deepStrictEqual([g.c, g.r], [6, 14]);
+  assert.strictEqual(st.round, 2);
+});
+
+test("a suspicious guard goes to look, then gives up", () => {
+  const st = game();
+  clearSquad(st, []);
+  const g = T.guard(st, "3");
+  T.noise(st, 11.5, 8.5, 8, "a test noise");
+  assert.strictEqual(g.state, "suspicious");
+  for (let i = 0; i < 6 && g.state === "suspicious"; i++) Rules.endTurn(st);
+  assert.strictEqual(g.state, "calm");
+});
+
+test("the preview says who would hear and see you", () => {
+  const st = game();
+  clearSquad(st, ["A"]);
+  place(st, "A", 6, 10, "run");
+  const p = Rules.previewMove(st, "A", 6, 11);
+  assert.ok(p.heard.includes("Sentry 1"));
+});
+
+test("the job is done with the papers, the charge set and everyone out", () => {
+  const st = game();
+  clearSquad(st, ["A"]);
+  st.charge = true;
+  st.papers = { where: "carried", carrier: "A", c: null, r: null };
+  place(st, "A", 2, 10, "crawl");
+  Rules.moveCommando(st, "A", 1, 10);
+  assert.ok(st.over && st.over.win);
+  assert.strictEqual(st.over.rating, "Ghosts");
+});
+
+test("the papers fall when their carrier is shot, and can be picked up", () => {
+  const st = game();
+  clearSquad(st, ["A", "D"]);
+  st.papers = { where: "carried", carrier: "A", c: null, r: null };
+  place(st, "A", 8, 8);
+  st.alarm = true;
+  st.forceDice = [6];
+  const g = T.guard(st, "3");
+  g.c = 8; g.r = 7; g.state = "hunting";
+  // just this guard's shot
+  st.guards.forEach(x => { if (x !== g) x.state = "dead"; });
+  Rules.endTurn(st);
+  assert.ok(!T.man(st, "A").alive);
+  assert.strictEqual(st.papers.where, "ground");
+});
+
+test("sneaking past a guard at a distance in the dark goes unseen", () => {
+  const st = game();
+  clearSquad(st, ["R"]);
+  place(st, "R", 1, 12, "sneak");
+  const res = Rules.moveCommando(st, "R", 3, 11);
+  assert.ok(res.ok && !res.spotted);
+});
+
+test("two hundred games of random moves run without errors and end sensibly", () => {
+  let seed = 3;
+  const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+  const pick = list => list[Math.floor(rnd() * list.length)];
+  let alarms = 0;
+  for (let g = 0; g < 200; g++) {
+    const st = Rules.newGame(g + 1);
+    for (let turn = 0; turn < 40 && !st.over; turn++) {
+      st.squad.forEach(m => {
+        if (!m.alive || st.over) return;
+        Rules.setPace(st, m.id, pick(["crawl", "sneak", "run"]));
+        const cells = [...Rules.reachable(st, m).values()].filter(n => n.d > 0);
+        if (cells.length) { const n = pick(cells); Rules.moveCommando(st, m.id, n.c, n.r); }
+        const a = Rules.actions(st, m.id);
+        if (a.knife.length) Rules.knife(st, m.id, a.knife[0].id);
+        else if (a.shoot.length && rnd() < 0.5) Rules.shoot(st, m.id, a.shoot[0].id);
+        if (a.papers) Rules.takePapers(st, m.id);
+        if (a.charge) Rules.setCharge(st, m.id);
+      });
+      Rules.endTurn(st);
+      // nobody stands inside anything solid, and no two people share a square
+      const spots = new Set();
+      st.squad.filter(m => m.alive).concat(st.guards.filter(x => x.state !== "dead" && !x.tower)).forEach(p => {
+        assert.ok(!Rules.blocksMove(p.c, p.r), p.name + " is inside something at " + p.c + "," + p.r);
+        const k = p.c + "," + p.r;
+        assert.ok(!spots.has(k), "two people at " + k);
+        spots.add(k);
+      });
+    }
+    if (st.alarm) alarms++;
+  }
+  assert.ok(alarms > 0, "random play should sometimes raise the alarm");
+});
+
+// ---- run ----
+const only = process.argv[2] || "";
+let pass = 0, fail = 0;
+for (const t of tests) {
+  if (only && !t.name.includes(only)) continue;
+  try { t.run(); pass++; console.log("ok   " + t.name); }
+  catch (e) { fail++; console.log("FAIL " + t.name + "\n     " + e.message); }
+}
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

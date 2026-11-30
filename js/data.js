@@ -1,0 +1,84 @@
+// Night Raid: the map and every number to tune.
+// The board is 24 x 16 squares; c is the column (0 on the left), r the row (0 at the top).
+var DATA = {
+  COLS: 24,
+  ROWS: 16,
+
+  // ---- The camp ----
+  huts: [
+    { x: 8, y: 2, w: 5, h: 4, name: "Kommandantur" },
+    { x: 15, y: 2, w: 6, h: 3, name: "Kaserne" },
+    { x: 15, y: 10, w: 4, h: 3, name: "Funkmess" }
+  ],
+  crates: [[9, 10], [10, 10], [10, 11], [5, 5], [6, 5], [12, 12]],
+  dish: [[19, 10], [20, 10], [19, 11], [20, 11]],
+  tower: [[19, 6], [20, 6], [19, 7], [20, 7]],
+  fence: { x0: 2, x1: 22, y0: 1, y1: 15 },
+  gap: [[2, 10], [2, 11]],          // where the sapper cut the wire before the game starts
+  outsideX: 1,                      // a man in column 0 or 1 is outside the wire
+  lamp: { x: 12.5, y: 8.5, r: 2.5 }, // a lamp post: squares this close are lit
+  bell: [13, 7],                    // the alarm bell (just to look at)
+  hqDoor: [10, 6],                  // stand here to take the papers from the safe
+  barracksDoor: [17, 5],            // where more men come out once the alarm is up
+
+  // The searchlight on the tower sweeps to and fro between two angles (degrees, 0 = east, 90 = south)
+  searchlight: { x: 20, y: 7, from: 148, to: 204, step: 14, start: 176, half: 7, range: 11 },
+
+  // ---- The guards ----
+  // route: the squares he walks to and fro along; turns: he stands still and turns between these
+  guards: [
+    { id: "1", name: "Sentry 1", c: 6, r: 12, face: 90, route: [[6, 12], [6, 14], [9, 14]] },
+    { id: "2", name: "Sentry 2", c: 14, r: 8, face: 90, route: [[14, 8], [14, 13]] },
+    { id: "3", name: "Sentry 3", c: 14, r: 6, face: 180, route: [[14, 6], [7, 6]] },
+    { id: "4", name: "Dog handler", c: 18, r: 14, face: 180, route: [[18, 14], [12, 14]], dog: true },
+    { id: "5", name: "Sentry 5", c: 16, r: 9, face: 180, turns: [180, 0] },
+    { id: "T", name: "Tower guard", c: 19, r: 6, face: 180, tower: true }
+  ],
+  dogStart: [19, 14],
+
+  // ---- The squad ----
+  squad: [
+    { id: "A", name: "Capt. Ashby", role: "Leader", weapon: "welrod", c: 1, r: 9 },
+    { id: "D", name: "Cpl. Doyle", role: "Knife man", weapon: null, knife: 1, c: 1, r: 10 },
+    { id: "M", name: "Spr. Mackay", role: "Sapper", weapon: "sten", charge: true, c: 1, r: 11 },
+    { id: "R", name: "Pte. Rees", role: "Marksman", weapon: "delisle", c: 1, r: 12 }
+  ],
+  weapons: {
+    welrod: { name: "Welrod", range: 4, hit: 4, noise: 2 },
+    sten: { name: "Silenced Sten", range: 5, hit: 3, noise: 4 },
+    delisle: { name: "De Lisle", range: 12, hit: 4, farFrom: 5, farHit: 5, noise: 2 }
+  },
+  paces: {
+    crawl: { label: "Crawl", sq: 2, noise: 0 },
+    sneak: { label: "Sneak", sq: 4, noise: 1 },
+    run: { label: "Run", sq: 8, noise: 3 }
+  },
+
+  // ---- Sight (squares) ----
+  SIGHT_HALF: 45, // a guard sees 45° either side of where he faces (a 90° cone)
+  CLOSE: 3,       // sees anyone this close
+  MID: 8,         // sees runners, or anyone lit, this close
+  FAR: 14,        // sees lit squares this far
+
+  // ---- Noise (squares) ----
+  SHOUT: 8,
+  BARK: 6,
+  SMELL: 2,          // the dog smells anyone this close, any direction
+  PAPERS_NOISE: 1,   // opening the safe
+  SCUFFLE: 1,        // a knife kill from the front
+
+  // ---- Fighting ----
+  KNIFE_FRONT: 4,    // a knife from the front, or on a guard who is alerted, needs this on a die
+  ENEMY_HIT: 5,      // a guard's rifle shot kills on this
+  ENEMY_RANGE: 8,
+
+  // ---- Guards' moves ----
+  GUARD_WALK: 2,     // squares a calm guard walks a turn
+  GUARD_LOOK: 3,     // squares a suspicious guard walks to look
+  GUARD_HUNT: 4,     // squares a guard moves once the alarm is up
+  LOOK_TURNS: 2,     // turns a suspicious guard looks about before he gives up
+  REINFORCE_EACH: 2, // men out of the barracks each turn after the alarm
+  REINFORCE_MAX: 6
+};
+
+if (typeof module !== "undefined") module.exports = DATA;

@@ -1,0 +1,28 @@
+# Night Raid
+
+- Steve's browser game: a squad of four commandos slips into a German radar post at night (Normandy, 1944). Take the papers from the HQ safe, set a charge on the radar dish, and get everyone back out through the cut wire, ideally without the alarm going up
+- After every prompt about the game, add a short summary of it to [PROMPTS.md](PROMPTS.md) (spelling fixed), with any assumptions made
+- After each change to the game, save numbered screenshots in `screenshots/` (`02-short-name.png`, …), taken in a visible browser: `node tools/shot.js <number>` (borrows Playwright from `..\harrier-carrier-playwright-tests`; it also plays a few turns and prints any page errors)
+- The version (`VERSION` in `js/main.js`, shown bottom right, and `?v=` on every script link in `index.html`) goes up by 1 with each change
+- Tests: `node tests/rules.test.js` (the rules, including 200 games of random moves). `node tests/rules.test.js "<words>"` runs only the tests whose names contain those words. Run them with every change and add to them
+- Plain JavaScript, classic scripts loaded in order (no modules, no `fetch`), so it runs straight from the file; three.js r128 from cdnjs
+  - `js/data.js`: the map and every number to tune
+  - `js/rules.js`: the rules (no drawing, no page; tested in Node)
+  - `js/board3d.js`: the 3D table, camera, overlays and picking
+  - `js/sound.js`: every sound made in code with Web Audio (no sound files)
+  - `js/main.js`: the panel, clicks, keys and the turn flow
+- Decisions (Steve, 2026-11-30):
+  - Turn order: all the commandos go, then all the guards
+  - View: Hedgerow's tilted 3D camera (53°); hut roofs fade when someone is behind them; **T** or the Top-down button looks straight down
+- The rules (first version, numbers in `data.js` are first guesses):
+  - Each man can move once (crawl 2 silent, sneak 4 heard 1 square away, run 8 heard 3 away and seen at mid range) and do one thing a turn
+  - A guard sees 45° either side of where he faces: anyone within 3 squares; runners or anyone lit within 8; lit squares within 14. Huts, crates and the dish block sight; the wire and the tower legs don't
+  - A guard who hears a noise turns to look at once (so he may see you), then walks over to look and gives up after 2 turns
+  - A guard who sees a man or a body shouts (others within 8 turn suspicious), then fires his rifle in his next turn: that's the alarm, unless he's silenced first. A guard also feels anyone right beside him at the start of his move
+  - Knife from behind (outside his cone) on a guard who isn't alerted: silent, sure. Otherwise 4+ on a die (Doyle 3+); a miss and he shouts
+  - Silenced weapons: Welrod (Ashby, 4 squares, 4+, noise 2), Sten (Mackay, 5 squares, 3+, noise 4), De Lisle (Rees, 12 squares, 4+ up to 5 then 5+, noise 2). A miss leaves the target alerted
+  - The dog walks behind its handler and smells anyone within 2 squares, any direction: it barks and the handler is alerted. The tower guard watches the searchlight's beam, which sweeps each guards' turn
+  - Once the alarm is up, every guard closes in and shoots (5+ kills), and two men a turn come out of the barracks (six at most)
+  - Bodies can be dragged (crawl only, the body one square behind)
+  - Win: papers carried by a living man, charge set, every living man outside the wire. Rated Ghosts (no alarm, nobody lost), Quiet (no alarm) or Loud. Lose: everyone dead, or the sapper dead before the charge is set
+- Repo `wizzard262/night-raid` (public); live on GitHub Pages from `main`: https://wizzard262.github.io/night-raid/ . On the harriercarrier.com home page as a banner (`HarrierCarrierWebsite/assets/night_raid_banner*.webp`, made by `node tools/make-banner.js`)
