@@ -13,7 +13,7 @@ var Board = (function () {
   };
 
   let renderer, scene, camera, stage, spot;
-  const handlers = { click: null, hover: null };
+  const handlers = { click: null, hover: null, turn: null };
   let lastState = null;
 
   // =====================================================================
@@ -647,6 +647,7 @@ var Board = (function () {
       if (dragX !== null && !isTop() && Math.abs(ev.clientX - down[0]) > 5) {
         yawTarget = Math.max(-35, Math.min(35, yawTarget + (ev.clientX - dragX) * 0.25));
         dragX = ev.clientX;
+        if (handlers.turn) handlers.turn();
         return;
       }
       const cell = cellAt(ev);
@@ -818,12 +819,19 @@ var Board = (function () {
     requestAnimationFrame(frame);
   }
 
+  // Where a board square (at height h) is on the screen, in pixels from the stage's top left
+  function screenPos(c, r, h) {
+    const p = new THREE.Vector3(wx(c), h || 0, wz(r)).project(camera);
+    return { x: (p.x + 1) / 2 * stage.clientWidth, y: (1 - p.y) / 2 * stage.clientHeight };
+  }
+
   function hidePapersLabel(hide) {
     if (papersMark && papersMark.userData.label) papersMark.userData.label.visible = !hide;
   }
 
   return {
-    init, sync, setOverlay, flash, ripple, setView, isTop, moving, resize, hidePapersLabel,
+    init, sync, setOverlay, flash, ripple, setView, isTop, moving, resize, hidePapersLabel, screenPos,
+    onTurn: fn => { handlers.turn = fn; },
     onClick: fn => { handlers.click = fn; },
     onHover: fn => { handlers.hover = fn; }
   };

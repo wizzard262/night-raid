@@ -1,5 +1,7 @@
-// Night Raid: start-up, the side panel, clicks, keys and the turn flow.
-const VERSION = 2;
+// Night Raid: start-up, the bottom bar, the menu on a man, clicks, keys and the turn flow.
+// Layout (Steve, 2026-11-30, like Hedgerow): the board fills the screen, the bars are along the bottom,
+// and every order is on a menu that pops up beside the man you click.
+const VERSION = 3;
 
 var Game = (function () {
   const D = DATA;
@@ -8,9 +10,11 @@ var Game = (function () {
   let st = null;          // the game state (js/rules.js)
   let selected = "D";     // the man whose orders are shown
   let mode = null;        // null, or "knife" / "shoot" while picking a target
+  let menuOpen = false;   // the menu beside the selected man
   let hoverCell = null;   // the square under the mouse
   let evDone = 0;         // how many of st.events have been shown
   let busy = false;       // true while the guards' turn plays out
+  let reopenAfterMove = false;
 
   // =====================================================================
   // Starting and ending
@@ -22,6 +26,7 @@ var Game = (function () {
     hoverCell = null;
     evDone = st.events.length;
     busy = false;
+    closeMenu();
     $("endScreen").hidden = true;
     Board.hidePapersLabel(false);
     Board.sync(st);
@@ -50,7 +55,7 @@ var Game = (function () {
   }
 
   // =====================================================================
-  // After anything changes: redraw the board and the panel, queue the events
+  // After anything changes: redraw the board, the bars and the menu
   // =====================================================================
   function afterChange() {
     Board.sync(st);
@@ -58,7 +63,8 @@ var Game = (function () {
   }
 
   function refresh() {
-    renderPanel();
+    renderBars();
+    if (menuOpen) renderMenu();
     refreshOverlay();
   }
 
@@ -68,7 +74,14 @@ var Game = (function () {
     while (evDone < st.events.length) playEvent(st.events[evDone++]);
     if (st.over && !st.overShown) {
       st.overShown = true;
+      closeMenu();
       setTimeout(showEnd, st.over.win ? 1800 : 1200);
+    }
+    // a man who has just walked somewhere: his menu again, if there's something he can do there
+    if (reopenAfterMove && !st.over) {
+      reopenAfterMove = false;
+      const a = Rules.actions(st, selected);
+      if (a.knife.length || a.shoot.length || a.papers || a.charge || a.drag) openMenu();
     }
   }
 
@@ -102,11 +115,12 @@ var Game = (function () {
   }
 
   // =====================================================================
-  // The panel
+  // The bars along the bottom
   // =====================================================================
   const man = id => st.squad.find(m => m.id === id);
+  const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 
-  function renderPanel() {
+  function renderBars() {
     // round and turn
     $("round").textContent = "Round " + st.round;
     $("phase").textContent = busy ? "Guards move" : "Commandos move";
@@ -121,13 +135,13 @@ var Game = (function () {
     const alive = st.squad.filter(m => m.alive);
     const allOut = alive.length && alive.every(m => Rules.isOutside(m.c, m.r));
     const job = [
-      [st.papers.where === "carried", "Take the papers from the HQ safe (stand at its door)" + (st.papers.where === "ground" ? ": they're lying where a man fell" : "")],
-      [st.charge, "Set the charge on the dish (only the sapper can)"],
-      [!!(carrier && allOut), "Everyone back out through the cut wire"]
+      [st.papers.where === "carried", st.papers.where === "ground" ? "Papers: lying where a man fell" : "Papers from the HQ safe"],
+      [st.charge, "Charge on the dish (sapper)"],
+      [!!(carrier && allOut), "Everyone out through the wire"]
     ];
     $("job").innerHTML = job.map(([done, text]) => `<li class="${done ? "done" : ""}"><span>${done ? "✓" : "○"}</span>${text}</li>`).join("");
 
-    // the squad
+    // the squad: one chip a man; clicking one picks him and opens his menu
     $("squad").innerHTML = st.squad.map(m => {
       const w = m.weapon ? D.weapons[m.weapon].name : "Knife +1";
       const tags = [];
@@ -135,74 +149,108 @@ var Game = (function () {
       else {
         tags.push(`<i class="${m.moved ? "used" : ""}">move</i>`);
         tags.push(`<i class="${m.acted ? "used" : ""}">act</i>`);
-        if (Rules.isOutside(m.c, m.r)) tags.push('<i class="out">outside</i>');
+        if (Rules.isOutside(m.c, m.r)) tags.push('<i class="out">out</i>');
         if (carrier && carrier.id === m.id) tags.push('<i class="out">papers</i>');
       }
       return `<button type="button" class="man${m.id === selected ? " sel" : ""}${m.alive ? "" : " gone"}" data-id="${m.id}" ${m.alive ? "" : "disabled"}>
         <span class="tok">${m.id}</span>
-        <span class="who"><b>${m.name}</b><span>${m.role} · ${w}</span></span>
-        <span class="tags">${tags.join("")}</span></button>`;
+        <span class="who"><b>${m.name}</b><span>${m.role} · ${w}</span><span class="tags">${tags.join("")}</span></span></button>`;
     }).join("");
-    [...$("squad").querySelectorAll(".man")].forEach(b => b.addEventListener("click", () => select(b.dataset.id)));
+    [...$("squad").querySelectorAll(".man")].forEach(b => b.addEventListener("click", () => { select(b.dataset.id); openMenu(); }));
 
-    renderOrders();
-    renderLog();
+    // the log
+    $("log").innerHTML = st.log.slice(-5).reverse().map(l => `<li class="${l.kind}">${l.text}</li>`).join("");
     $("endTurn").disabled = busy || !!st.over;
   }
 
-  function renderOrders() {
+  // The tip at the foot of the board: what hovering a square would mean, or what to do next
+  function tip(html, kind) {
+    const t = $("tip");
+    t.innerHTML = html;
+    t.className = "tip" + (kind ? " " + kind : "");
+    t.hidden = !html;
+  }
+
+  // =====================================================================
+  // The menu beside the man: pace, then everything he can do
+  // =====================================================================
+  function openMenu() {
     const m = man(selected);
-    $("ordersFor").textContent = "Orders: " + (m ? m.name : "");
-    if (!m || !m.alive) { $("paces").innerHTML = ""; $("acts").innerHTML = ""; $("targets").innerHTML = ""; return; }
+    if (!m || !m.alive || busy || !st || st.over) return;
+    menuOpen = true;
+    renderMenu();
+  }
 
-    // pace
-    const canPace = !m.moved && !busy && !st.over;
-    $("paces").innerHTML = Object.keys(D.paces).map(k => {
-      const p = D.paces[k];
-      const on = (m.dragging ? "crawl" : m.pace) === k;
-      const off = !canPace || (m.dragging && k !== "crawl");
-      const note = p.noise ? "noise " + p.noise : "silent";
-      return `<button type="button" class="btn${on ? " on" : ""}" data-pace="${k}" ${off ? "disabled" : ""}><b>${p.label} ${p.sq}</b><span>${note}</span></button>`;
-    }).join("");
-    [...$("paces").querySelectorAll("button")].forEach(b => b.addEventListener("click", () => setPace(b.dataset.pace)));
+  function closeMenu() {
+    menuOpen = false;
+    $("menu").hidden = true;
+  }
 
-    // actions
-    const a = busy ? { knife: [], shoot: [], papers: false, charge: false, drag: null, drop: false, can: false } : Rules.actions(st, m.id);
+  function renderMenu() {
+    const m = man(selected);
+    const menu = $("menu");
+    if (!m || !m.alive || busy || st.over) { closeMenu(); return; }
+    const a = Rules.actions(st, m.id);
     const w = m.weapon ? D.weapons[m.weapon] : null;
-    const acts = [
-      { id: "knife", label: "Knife", note: a.knife.length ? a.knife.length + " in reach" : "nobody beside", ok: a.knife.length > 0 },
-      { id: "shoot", label: w ? w.name : "No gun", note: w ? (a.shoot.length ? a.shoot.length + " in range" : "nobody in range") : "knife only", ok: a.shoot.length > 0 },
-      { id: "papers", label: "Take papers", note: a.papers ? "here" : "at HQ door", ok: a.papers },
-      { id: "charge", label: "Set charge", note: m.charge ? (a.charge ? "here" : "next to dish") : "sapper only", ok: a.charge },
-      { id: a.drop ? "drop" : "drag", label: a.drop ? "Drop body" : "Drag body", note: a.drop ? "let go" : (a.drag ? "beside you" : "none beside"), ok: a.drop || !!a.drag }
-    ];
-    if (m.acted && !a.drop && !a.drag) acts.forEach(x => { if (x.id !== "drag" && x.id !== "drop") x.note = "done this turn"; });
-    $("acts").innerHTML = acts.map(x => `<button type="button" class="btn${mode === x.id ? " on" : ""}" data-act="${x.id}" ${x.ok ? "" : "disabled"}><b>${x.label}</b><span>${x.note}</span></button>`).join("");
-    [...$("acts").querySelectorAll("button")].forEach(b => b.addEventListener("click", () => act(b.dataset.act)));
+    const state = !m.moved && !m.acted ? "Ready" : (m.moved && m.acted ? "Done this turn" : (m.moved ? "Moved" : "Acted"));
+    const parts = [`<div class="mhead"><b>${m.name}</b><span>${state}</span></div>`];
 
-    // targets while picking one
-    const list = mode === "knife" ? a.knife : (mode === "shoot" ? a.shoot : []);
-    $("targets").innerHTML = list.map(t => {
-      const odds = t.sure ? "from behind: sure, silent" : `needs ${t.need}+ on a die` + (t.range !== undefined ? ` · ${t.range} squares` : "");
-      return `<button type="button" class="target" data-t="${t.id}"><b>${cap(t.name)}</b><span>${odds}</span></button>`;
-    }).join("") + (mode ? '<button type="button" class="target cancel" data-t=""><b>Cancel</b><span>Esc</span></button>' : "");
-    [...$("targets").querySelectorAll("button")].forEach(b => b.addEventListener("click", () => {
-      if (b.dataset.t) strike(b.dataset.t); else { mode = null; refresh(); }
-    }));
+    // picking a target: the targets with their odds
+    if (mode) {
+      const list = mode === "knife" ? a.knife : a.shoot;
+      parts.push(`<div class="mnote">${mode === "knife" ? "Knife who?" : "Fire the " + w.name + " at:"}</div>`);
+      list.forEach(t => {
+        const odds = t.sure ? "from behind: sure, silent" : `needs ${t.need}+` + (t.range !== undefined ? ` · ${t.range} sq` : "");
+        parts.push(`<button type="button" class="target" data-t="${t.id}"><b>${cap(t.name)}</b><span>${odds}</span></button>`);
+      });
+      parts.push('<button type="button" data-act="cancel"><b>Cancel</b><span>Esc</span></button>');
+    } else {
+      // pace: before he moves
+      if (!m.moved) {
+        parts.push('<div class="mrow">' + Object.keys(D.paces).map(k => {
+          const p = D.paces[k];
+          const on = (m.dragging ? "crawl" : m.pace) === k;
+          const off = m.dragging && k !== "crawl";
+          return `<button type="button" class="pace${on ? " on" : ""}" data-pace="${k}" ${off ? "disabled" : ""}><b>${p.label} ${p.sq}</b><span>${p.noise ? "noise " + p.noise : "silent"}</span></button>`;
+        }).join("") + "</div>");
+        parts.push('<div class="mnote">Then click a green square to go there</div>');
+      }
+      // actions he can take here
+      const acts = [];
+      if (a.knife.length) acts.push(["knife", "🗡️ Knife", a.knife.length === 1 ? cap(a.knife[0].name) + (a.knife[0].sure ? ": sure, silent" : ": " + a.knife[0].need + "+") : a.knife.length + " in reach"]);
+      if (a.shoot.length) acts.push(["shoot", "🎯 " + w.name, a.shoot.length + " in range"]);
+      if (a.papers) acts.push(["papers", "📄 Take the papers", "noise 1"]);
+      if (a.charge) acts.push(["charge", "💣 Set the charge", "goes off when you're clear"]);
+      if (a.drag) acts.push(["drag", "Drag the body", "crawl only"]);
+      if (a.drop) acts.push(["drop", "Drop the body", ""]);
+      acts.forEach(([id, label, note]) => parts.push(`<button type="button" data-act="${id}"><b>${label}</b><span>${note}</span></button>`));
+      if (!acts.length && m.moved) parts.push('<div class="mnote">' + (m.acted ? "Nothing more this turn" : "Nothing to do here") + "</div>");
+      if (!a.can && !m.acted) { /* nothing */ }
+      if (m.acted && !m.moved) parts.push('<div class="mnote">He has acted; he can still move</div>');
+      if (!a.knife.length && !a.shoot.length && a.can) {
+        parts.push(`<div class="mnote">${w ? "Nobody in range of his " + w.name : "Nobody beside him to knife"}</div>`);
+      }
+    }
+    menu.innerHTML = parts.join("");
+    menu.querySelectorAll("[data-pace]").forEach(b => b.addEventListener("click", ev => { ev.stopPropagation(); setPace(b.dataset.pace); }));
+    menu.querySelectorAll("[data-act]").forEach(b => b.addEventListener("click", ev => { ev.stopPropagation(); act(b.dataset.act); }));
+    menu.querySelectorAll("[data-t]").forEach(b => b.addEventListener("click", ev => { ev.stopPropagation(); strike(b.dataset.t); }));
+    menu.hidden = false;
+    placeMenu(m);
   }
 
-  const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
-
-  function renderLog() {
-    const items = st.log.slice(-8).reverse();
-    $("log").innerHTML = items.map(l => `<li class="${l.kind}">${l.text}</li>`).join("");
-  }
-
-  // The readout under the orders: what hovering a square would mean
-  function readout(html, kind) {
-    const r = $("readout");
-    r.innerHTML = html;
-    r.className = "readout" + (kind ? " " + kind : "");
+  // Put the menu just to the side of the man, kept on the board
+  function placeMenu(m) {
+    const menu = $("menu");
+    const stage = $("stage");
+    const p = Board.screenPos(m.c, m.r, 0.6);
+    const w = menu.offsetWidth, h = menu.offsetHeight;
+    let left = p.x + 34;
+    if (left + w > stage.clientWidth - 8) left = p.x - 34 - w;
+    let top = p.y - h / 2;
+    top = Math.max(8, Math.min(stage.clientHeight - h - 8, top));
+    menu.style.left = Math.max(8, left) + "px";
+    menu.style.top = top + "px";
   }
 
   // =====================================================================
@@ -219,7 +267,7 @@ var Game = (function () {
       const a = Rules.actions(st, m.id);
       const list = mode === "knife" ? a.knife : a.shoot;
       opts.targets = list.map(t => targetSpot(t.id));
-      readout("Pick a target: click a red ring, or a name above. <kbd>Esc</kbd> cancels.");
+      tip("Pick a target: click a red ring, or a name in the menu. <kbd>Esc</kbd> cancels.");
       Board.setOverlay(opts);
       return;
     }
@@ -235,20 +283,20 @@ var Game = (function () {
         opts.noise = p.noise;
         opts.danger = p.seen.length > 0 || p.smelled;
         const pace = D.paces[m.dragging ? "crawl" : m.pace];
-        const bits = [`<b>${pace.label} ${p.steps} square${p.steps === 1 ? "" : "s"}.</b>`];
+        const bits = [`<b>${m.name}: ${pace.label.toLowerCase()} ${p.steps} square${p.steps === 1 ? "" : "s"}.</b>`];
         if (p.seen.length) bits.push(`<span class="bad">Seen by ${p.seen.join(", ")}!</span>`);
         if (p.smelled) bits.push('<span class="bad">The dog will smell you.</span>');
         if (p.heard.length) bits.push(`<span class="warn">Heard by ${p.heard.join(", ")}: he'll turn round to look.</span>`);
         if (p.lit) bits.push('<span class="warn">That square is lit.</span>');
         if (p.outside) bits.push("Outside the wire.");
         if (!p.seen.length && !p.heard.length && !p.smelled) bits.push('<span class="good">Nobody should notice.</span>');
-        readout(bits.join(" "), opts.danger ? "bad" : (p.heard.length ? "warn" : ""));
+        tip(bits.join(" "), opts.danger ? "bad" : (p.heard.length ? "warn" : ""));
       } else {
-        readout("Hover over a green square to see who would hear or see you, then click to go there. Amber squares are lit.");
+        tip(`<b>${m.name}</b>: hover over a green square to see who would see or hear him, then click to go. Click a man for his orders.`);
       }
     } else if (m && m.alive && !st.over) {
-      readout(busy ? "The guards are moving." : m.name + " has moved this turn. Pick another man, or <b>End turn</b>.");
-    }
+      tip(busy ? "The guards are moving." : `<b>${m.name}</b> has moved. Click another man, or <b>End turn</b>.`);
+    } else tip("");
     Board.setOverlay(opts);
   }
 
@@ -266,8 +314,8 @@ var Game = (function () {
   function select(id) {
     const m = man(id);
     if (!m || !m.alive) return;
+    if (selected !== id) mode = null;
     selected = id;
-    mode = null;
     refresh();
   }
 
@@ -278,12 +326,14 @@ var Game = (function () {
 
   function act(id) {
     if (busy || !st || st.over || Board.moving()) return;
+    if (id === "cancel") { mode = null; refresh(); return; }
     if (id === "knife" || id === "shoot") {
-      mode = mode === id ? null : id;
       const a = Rules.actions(st, selected);
       const list = id === "knife" ? a.knife : a.shoot;
       // only one choice: just do it
-      if (mode && list.length === 1) { strike(list[0].id); return; }
+      if (list.length === 1) { mode = id; strike(list[0].id); return; }
+      mode = mode === id ? null : id;
+      openMenu();
       refresh();
       return;
     }
@@ -292,12 +342,17 @@ var Game = (function () {
     if (id === "drag") Rules.drag(st, selected);
     if (id === "drop") Rules.drop(st, selected);
     afterChange();
+    // straight after an action his menu closes unless he can still move
+    const m = man(selected);
+    if (m && m.moved) closeMenu();
   }
 
   function strike(targetId) {
     if (mode === "knife") Rules.knife(st, selected, targetId);
     else if (mode === "shoot") Rules.shoot(st, selected, targetId);
     mode = null;
+    const m = man(selected);
+    if (m && m.moved) closeMenu();
     afterChange();
   }
 
@@ -315,15 +370,25 @@ var Game = (function () {
       if (t) strike(t.id); else { mode = null; refresh(); }
       return;
     }
-    // clicking one of the squad picks him
+    // clicking one of the squad picks him and opens his menu (clicking him again closes it)
     const m = st.squad.find(x => x.alive && x.c === cell.c && x.r === cell.r);
-    if (m) { select(m.id); return; }
+    if (m) {
+      if (m.id === selected && menuOpen) { closeMenu(); return; }
+      select(m.id);
+      openMenu();
+      return;
+    }
     // otherwise walk there
     if (Rules.previewMove(st, selected, cell.c, cell.r)) {
+      closeMenu();
       Rules.moveCommando(st, selected, cell.c, cell.r);
       hoverCell = null;
+      reopenAfterMove = true;
       afterChange();
+      return;
     }
+    // a click on nothing closes the menu
+    closeMenu();
   }
 
   function onHover(cell) {
@@ -334,6 +399,7 @@ var Game = (function () {
   function endTurn() {
     if (!st || busy || st.over || Board.moving()) return;
     mode = null;
+    closeMenu();
     busy = true;
     hoverCell = null;
     banner("The guards move");
@@ -345,7 +411,6 @@ var Game = (function () {
         busy = false;
         if (!st.over) {
           banner("Round " + st.round + ": your move", false);
-          // pick the first man still alive if ours is dead
           if (!man(selected).alive) { const next = st.squad.find(x => x.alive); if (next) selected = next.id; }
         }
         refresh();
@@ -369,19 +434,20 @@ var Game = (function () {
       if (!st || !$("startScreen").hidden) return;
       const k = e.key.toLowerCase();
       if (k === "t") { setTopView(!Board.isTop()); return; }
-      if (k === "escape") { mode = null; refresh(); return; }
-      if (["1", "2", "3", "4"].includes(k)) { const m = st.squad[+k - 1]; if (m) select(m.id); return; }
+      if (k === "escape") { if (mode) { mode = null; refresh(); } else closeMenu(); return; }
+      if (["1", "2", "3", "4"].includes(k)) { const m = st.squad[+k - 1]; if (m && m.alive) { select(m.id); openMenu(); } return; }
       if (k === "c") setPace("crawl");
       if (k === "s") setPace("sneak");
       if (k === "r") setPace("run");
-      if (k === "k") act("knife");
-      if (k === "f") act("shoot");
+      if (k === "k") { openMenu(); act("knife"); }
+      if (k === "f") { openMenu(); act("shoot"); }
       if (k === "e" || k === "enter") endTurn();
     });
   }
 
   function setTopView(top) {
     Board.setView(top);
+    closeMenu();
     $("viewTilt").classList.toggle("on", !top);
     $("viewTop").classList.toggle("on", top);
   }
@@ -395,6 +461,7 @@ var Game = (function () {
     Board.init($("stage"));
     Board.onClick(onCell);
     Board.onHover(onHover);
+    Board.onTurn(closeMenu);
     bindKeys();
     $("endTurn").addEventListener("click", endTurn);
     $("viewTilt").addEventListener("click", () => setTopView(false));
@@ -407,14 +474,16 @@ var Game = (function () {
     });
     $("help").addEventListener("click", () => {
       $("start").querySelector("b").textContent = st ? "Back to the raid" : "Start the raid";
+      closeMenu();
       $("startScreen").hidden = false;
     });
-    $("again").addEventListener("click", () => { Board.hidePapersLabel(false); newGame(); });
+    $("again").addEventListener("click", newGame);
     $("sound").addEventListener("click", () => {
       Sound.init();
       Sound.setMuted(!Sound.isMuted());
       $("sound").querySelector("b").textContent = Sound.isMuted() ? "Sound off" : "Sound on";
     });
+    window.addEventListener("resize", closeMenu);
     // show a game behind the briefing
     newGame();
     setInterval(pumpEvents, 100);
@@ -427,7 +496,7 @@ var Game = (function () {
 
   return {
     get state() { return st; },
-    newGame, endTurn, select, setPace, act, strike, onCell,
+    newGame, endTurn, select, setPace, act, strike, onCell, openMenu, closeMenu,
     move: (id, c, r) => { selected = id; onCell({ c, r }); }
   };
 })();

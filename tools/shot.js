@@ -26,7 +26,7 @@ const { chromium } = require(path.join(__dirname, "..", "..", "harrier-carrier-p
   await page.evaluate(() => { Game.select("A"); Game.setPace("sneak"); });
   await page.evaluate(() => Game.move("A", 3, 9));
   await page.waitForTimeout(1500);
-  await page.evaluate(() => Game.select("M"));
+  await page.evaluate(() => { Game.select("M"); Game.openMenu(); });
   await page.mouse.move(800, 600);
   await page.waitForTimeout(800);
   await shot(num + "-first-moves");

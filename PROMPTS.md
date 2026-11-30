@@ -42,3 +42,12 @@ Each of Steve's prompts about the game, in short, and what was done.
 - Commandos: crawling lies flat with the Sten ahead, sneaking crouches, running strides. Guards: rifle slung while calm or wondering, at the shoulder once alerted. Bodies lie face down with no base
 - The board: a flocked mat with worn dirt paths (`paths` in data.js, just to look at) and grass tufts, darker grass outside the wire; wooden barrack huts with lit windows (the HQ's door by the safe, the barracks' where men come out); rough wooden posts with sagging barbed wire; layered pines; wooden crates; a lamp with a shade
 - Rules unchanged: 23 rule tests pass; screenshots 03 from a visible browser
+
+## 7. Menus at the bottom, orders on a menu on the man (v3)
+
+- Steve: like Hedgerow: menus to the bottom, all actions on a context menu on the man
+- The board fills the screen; along the bottom: the camp alert and the job, the squad (four chips: click one for his orders), what happened, and a big End turn
+- Click a man (on the board or his chip): a menu pops up beside him with his pace (crawl, sneak, run) before he moves, then whatever he can do where he stands (knife, his gun, take the papers, set the charge, drag or drop a body). With several targets the menu lists them with their odds; with one, it just happens
+- After a man walks somewhere his menu opens again if there's something he can do there. Clicking him again, an empty square, Esc, or turning the camera closes it
+- The hover tip (who would see, hear or smell you) sits at the foot of the board
+- Rules unchanged: 23 rule tests pass; screenshots 04 from a visible browser

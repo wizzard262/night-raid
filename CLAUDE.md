@@ -11,9 +11,10 @@
   - `js/models.js`: the 3D models: painted men posed by pace and state, flocked bases, barrack huts, crates, pines, posts and wire, the ground's texture
   - `js/board3d.js`: the 3D table, camera, overlays and picking
   - `js/sound.js`: every sound made in code with Web Audio (no sound files)
-  - `js/main.js`: the panel, clicks, keys and the turn flow
+  - `js/main.js`: the bottom bars, the menu on a man, clicks, keys and the turn flow
 - Decisions (Steve, 2026-11-30):
   - Turn order: all the commandos go, then all the guards
+  - Layout, like Hedgerow: the board fills the screen, the bars along the bottom, every order on a menu that pops up beside the man you click (`renderMenu` in main.js, placed by `Board.screenPos`)
   - View: Hedgerow's tilted 3D camera (53°); hut roofs fade when someone is behind them; **T** or the Top-down button looks straight down
   - Looks (picked from `tools/looks.html`): figures C, painted miniatures at true scale (German M35 helmet, jackboots, pouches, Kar98k; commando Denison smock, cap comforter, blackened face, webbing, silenced Sten); bases 2, flocked round with a rim in the side's colour; scenery B, a wargames table (flocked mat with dirt paths and tufts, wooden barrack huts, wooden posts with sagging barbed wire, layered pines, wooden crates)
 - The rules (first version, numbers in `data.js` are first guesses):
