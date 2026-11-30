@@ -1,7 +1,7 @@
 // Night Raid: start-up, the bottom bar, the menu on a man, clicks, keys and the turn flow.
 // Layout (Steve, 2026-11-30, like Hedgerow): the board fills the screen, the bars are along the bottom,
 // and every order is on a menu that pops up beside the man you click.
-const VERSION = 6;
+const VERSION = 7;
 
 var Game = (function () {
   const D = DATA;
@@ -104,6 +104,8 @@ var Game = (function () {
       case "stone": Board.flash("Clatter", e.c, e.r, "#84c0e2"); Sound.play("stone"); break;
       case "lampout": Board.flash("Lamp out", e.c, e.r, "#8fc76f"); Sound.play("glass"); break;
       case "overwatch": Board.flash("Overwatch", e.c, e.r, "#e9b13c"); Sound.play("watch"); break;
+      case "freeze": Board.flash("Frozen", e.c, e.r, "#84c0e2"); break;
+      case "unseen": Board.flash("Unseen", e.c, e.r, "#8fc76f"); Sound.play("suspicious"); break;
     }
   }
 
@@ -158,6 +160,7 @@ var Game = (function () {
         if (Rules.isOutside(m.c, m.r)) tags.push('<i class="out">out</i>');
         if (carrier && carrier.id === m.id) tags.push('<i class="out">papers</i>');
         if (m.overwatch) tags.push('<i class="watch">watching</i>');
+        if (m.frozen) tags.push('<i class="out">frozen</i>');
       }
       return `<button type="button" class="man${m.id === selected ? " sel" : ""}${m.alive ? "" : " gone"}" data-id="${m.id}" ${m.alive ? "" : "disabled"}>
         <span class="tok">${m.id}</span>
@@ -229,6 +232,7 @@ var Game = (function () {
       const acts = [];
       if (a.knife.length) acts.push(["knife", "🗡️ Knife", a.knife.length === 1 ? cap(a.knife[0].name) + (a.knife[0].sure ? ": sure, silent" : ": " + a.knife[0].need + "+") : a.knife.length + " in reach"]);
       if (a.shoot.length) acts.push(["shoot", "🎯 " + w.name, a.shoot.length + " in range"]);
+      if (a.freeze) acts.push(["freeze", "✋ Freeze", "his whole turn: a guard who'd see him rolls " + Math.max(2, D.FREEZE_SPOT + (m.pace === "crawl" ? 1 : 0)) + "+ to spot him (easier close up or lit)"]);
       if (a.overwatch) acts.push(["overwatch", "👁️ Overwatch", "shoots the first guard who steps into view"]);
       if (a.stone) acts.push(["stone", "🪨 Throw a stone", "lures guards to where it lands"]);
       if (a.papers) acts.push(["papers", "📄 Take the papers", "noise 1"]);
@@ -364,6 +368,7 @@ var Game = (function () {
     }
     if (id === "stone") { mode = "stone"; closeMenu(); refresh(); return; }
     if (id === "overwatch") Rules.overwatch(st, selected);
+    if (id === "freeze") Rules.freeze(st, selected);
     if (id === "papers") Rules.takePapers(st, selected);
     if (id === "charge") Rules.setCharge(st, selected);
     if (id === "drag") Rules.drag(st, selected);

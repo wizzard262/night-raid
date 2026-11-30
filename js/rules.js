@@ -131,7 +131,7 @@ var Rules = (function () {
       squad: D.squad.map(m => ({
         id: m.id, name: m.name, role: m.role, weapon: m.weapon, knife: m.knife || 0, charge: !!m.charge,
         c: m.c, r: m.r, pace: "sneak", moved: false, acted: false, alive: true,
-        dragging: null, overwatch: false, path: [], moveSeq: 0, face: 0
+        dragging: null, overwatch: false, frozen: false, frozenRolls: {}, path: [], moveSeq: 0, face: 0
       }))
     };
     say(st, "Round 1. The wire is cut. Get the papers, set the charge, get out.", "info");
@@ -267,12 +267,42 @@ var Rules = (function () {
     noise(st, e.x, e.y, D.SHOUT, "a shout", g);
   }
 
+  // What a guard would need to roll to spot a frozen man (null: no roll, he simply sees him or not)
+  function freezeNeed(st, g, m) {
+    if (!m.frozen) return null;
+    let need = D.FREEZE_SPOT;
+    if (isLit(st, m.c, m.r)) need -= 1;
+    if (dist(eye(g), centre(m.c, m.r)) <= D.FREEZE_CLOSE + 0.5) need -= 2;
+    if (m.pace === "crawl") need += 1;
+    return Math.max(2, Math.min(6, need));
+  }
+
+  // Does guard g spot man m now? A frozen man gets a roll, once a guard for each freeze, unless he's right beside him
+  function spots(st, g, m) {
+    if (!canSee(st, g, m.c, m.r, { run: m.pace === "run" && !m.frozen })) return false;
+    if (!m.frozen) return true;
+    if (!g.tower && cheb(g, m) <= 1) return true;
+    const done = m.frozenRolls[g.id];
+    if (done !== undefined) return done;
+    const need = freezeNeed(st, g, m);
+    const die = roll(st);
+    const seen = die >= need;
+    m.frozenRolls[g.id] = seen;
+    if (!seen) {
+      say(st, g.name + " looks right at " + m.name + ", frozen still, and doesn't see him (rolled " + die + ", needed " + need + ").", "good");
+      event(st, { type: "unseen", c: m.c, r: m.r });
+    } else {
+      say(st, g.name + " rolls " + die + " (needed " + need + "): he makes out " + m.name + " in the dark.", "bad");
+    }
+    return seen;
+  }
+
   // What can this guard see right now?
   function lookAround(st, g) {
     if (g.state === "dead" || st.alarm) return;
     for (const m of st.squad) {
       if (!m.alive) continue;
-      if (canSee(st, g, m.c, m.r, { run: m.pace === "run" })) {
+      if (spots(st, g, m)) {
         alert(st, g, m.c, m.r, m.name);
         return;
       }
@@ -507,7 +537,7 @@ var Rules = (function () {
   // Everything the man can do now, for the page's buttons
   function actions(st, id) {
     const m = man(st, id);
-    const none = { knife: [], shoot: [], papers: false, charge: false, drag: null, drop: false, can: false, stone: false, overwatch: false };
+    const none = { knife: [], shoot: [], papers: false, charge: false, drag: null, drop: false, can: false, stone: false, overwatch: false, freeze: false };
     if (!m || !m.alive || st.over || st.phase !== "commandos") return none;
     const act = canAct(st, m);
     const atDoor = m.c === D.hqDoor[0] && m.r === D.hqDoor[1];
@@ -523,7 +553,8 @@ var Rules = (function () {
       drag: !m.dragging && !m.moved && body ? body.id : null,
       drop: !!m.dragging,
       stone: act,
-      overwatch: act && !!m.weapon
+      overwatch: act && !!m.weapon,
+      freeze: act && !m.moved && !m.dragging
     };
   }
 
@@ -682,6 +713,19 @@ var Rules = (function () {
     const p = centre(c, r);
     noise(st, p.x, p.y, D.STONE_NOISE, "a stone clatter");
     checkEnd(st);
+    return true;
+  }
+
+  // Freeze: he stays dead still for his whole turn (no move, no action) and hopes a guard who looks his way misses him
+  function freeze(st, id) {
+    const m = man(st, id);
+    if (!actions(st, id).freeze) return false;
+    m.frozen = true;
+    m.frozenRolls = {};
+    m.moved = true;
+    m.acted = true;
+    say(st, m.name + " freezes where he is.", "info");
+    event(st, { type: "freeze", c: m.c, r: m.r });
     return true;
   }
 
@@ -905,7 +949,7 @@ var Rules = (function () {
 
   // Once the alarm is up: who can this guard see now? Each becomes a lead for the hunt
   function seeAny(st, g) {
-    const seen = st.squad.filter(m => m.alive && canSee(st, g, m.c, m.r, { run: m.pace === "run" }));
+    const seen = st.squad.filter(m => m.alive && spots(st, g, m));
     seen.forEach(m => { st.leads[m.id] = { c: m.c, r: m.r }; });
     return seen;
   }
@@ -1048,6 +1092,8 @@ var Rules = (function () {
       m.moved = false;
       m.acted = false;
       m.overwatch = false;
+      m.frozen = false;
+      m.frozenRolls = {};
       if (m.dragging) m.pace = "crawl";
     });
     say(st, "Round " + st.round + ": " + clock(st.round) + ".", "round");
@@ -1096,7 +1142,7 @@ var Rules = (function () {
   return {
     D, key, newGame, reachable, pathFrom, previewMove, setPace, moveCommando, actions,
     knife, shoot, takePapers, setCharge, drag, drop, endTurn,
-    throwStone, stoneCells, previewStone, overwatch, dawnLight, clock,
+    throwStone, stoneCells, previewStone, overwatch, dawnLight, clock, freeze, freezeNeed,
     canSee, inBeam, inLamp, isLit, blocksSight, blocksMove, isOutside, eye, alertLevel,
     angleTo, centre,
     _test: { alert, lookAround, bodiesCheck, noise, guard, man }

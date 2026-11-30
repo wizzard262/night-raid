@@ -7,7 +7,7 @@
 <meta name="description" content="A stealth game: four commandos slip into a German radar post at night.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Special+Elite&family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="css/style.css?v=6">
+<link rel="stylesheet" href="css/style.css?v=7">
 </head>
 <body>
 <div class="app">
@@ -51,7 +51,7 @@
     </section>
     <button class="end" type="button" id="endTurn">End turn<span>the guards move</span><kbd>E</kbd></button>
   </footer>
-  <div id="ver">v6</div>
+  <div id="ver">v7</div>
 </div>
 
 <div class="overlay" id="startScreen">
@@ -70,7 +70,7 @@
         <li><b>Grey cones</b> show what each guard sees. Close up he sees anyone. Further off he only sees runners, or men in the light (the lamp and the searchlight).</li>
         <li><b>A guard who hears you</b> turns round at once. <b>A guard who sees you</b> (or a body) shouts, then fires his rifle in his next turn and the alarm goes up, unless you silence him first.</li>
         <li><b>Knife from behind</b>: silent, never fails. From the front it needs a roll. <b>The dog</b> smells anyone 2 squares away.</li>
-        <li><b>Tricks:</b> throw a stone to lure a guard away; shoot out the lamp to darken the yard; put a gunman on <b>overwatch</b> to drop the first guard who walks into view. Once the alarm is up the guards hunt where they last saw or heard you, so you can still slip away.</li>
+        <li><b>Tricks:</b> throw a stone to lure a guard away; shoot out the lamp to darken the yard; put a gunman on <b>overwatch</b> to drop the first guard who walks into view; <b>freeze</b> (a man's whole turn) and a guard who looks his way has to roll 4+ to spot him (easier close up or lit, harder if he's lying flat, sure if he's right beside him). Once the alarm is up the guards hunt where they last saw or heard you, so you can still slip away.</li>
       </ul>
     </div>
     <p class="keys">Keys: <kbd>1</kbd>–<kbd>4</kbd> pick a man · <kbd>C</kbd> <kbd>S</kbd> <kbd>R</kbd> pace · <kbd>K</kbd> knife · <kbd>F</kbd> fire · <kbd>E</kbd> end turn · <kbd>T</kbd> top-down view · drag to turn the camera</p>
@@ -88,11 +88,11 @@
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="js/data.js?v=6"></script>
-<script src="js/rules.js?v=6"></script>
-<script src="js/sound.js?v=6"></script>
-<script src="js/models.js?v=6"></script>
-<script src="js/board3d.js?v=6"></script>
-<script src="js/main.js?v=6"></script>
+<script src="js/data.js?v=7"></script>
+<script src="js/rules.js?v=7"></script>
+<script src="js/sound.js?v=7"></script>
+<script src="js/models.js?v=7"></script>
+<script src="js/board3d.js?v=7"></script>
+<script src="js/main.js?v=7"></script>
 </body>
 </html>

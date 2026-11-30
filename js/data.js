@@ -81,6 +81,12 @@ var DATA = {
   START_TIME: 160,       // 02:40, in minutes after midnight
   ROUND_MINUTES: 8,      // each round
 
+  // ---- Freezing (Steve, 2026-11-30) ----
+  // A frozen man spends his whole turn still. A guard who would see him rolls instead: he spots him on FREEZE_SPOT+,
+  // one less if the man is lit, two less within FREEZE_CLOSE squares, one more if he's lying flat. Right beside: always.
+  FREEZE_SPOT: 4,
+  FREEZE_CLOSE: 2,
+
   // ---- Tricks (Steve, 2026-11-30) ----
   STONE_RANGE: 6,    // squares a man can throw a stone
   STONE_NOISE: 3,    // how far its clatter carries: guards who hear it go to look

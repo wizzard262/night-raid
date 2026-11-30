@@ -282,6 +282,7 @@ test("two hundred games of random moves run without errors and end sensibly", ()
         else if (a.shoot.length && rnd() < 0.5) Rules.shoot(st, m.id, a.shoot[0].id);
         if (a.stone && rnd() < 0.15) { const cells = Rules.stoneCells(st, m); const c = pick(cells); Rules.throwStone(st, m.id, c[0], c[1]); }
         if (a.overwatch && rnd() < 0.2) Rules.overwatch(st, m.id);
+        if (a.freeze && rnd() < 0.1) Rules.freeze(st, m.id);
         if (a.papers) Rules.takePapers(st, m.id);
         if (a.charge) Rules.setCharge(st, m.id);
       });
@@ -389,6 +390,71 @@ test("the clock starts at 02:40 and dawn comes at the last round", () => {
   assert.strictEqual(Rules.clock(1), "02:40");
   assert.strictEqual(Rules.clock(2), "02:48");
   assert.strictEqual(Rules.clock(Rules.D.DAWN_ROUND), "05:12");
+});
+
+test("freezing: a guard who'd see him has to roll, and a low roll misses him", () => {
+  const st = game();
+  st.lampOn = false; // no lamp light in the way of the sums
+  clearSquad(st, ["D"]);
+  place(st, "D", 11, 6, "sneak"); // three squares in front of Sentry 3 at 14,6: he'd see him
+  assert.ok(Rules.freeze(st, "D"));
+  const d = T.man(st, "D");
+  assert.ok(d.moved && d.acted, "freezing takes his whole turn");
+  const g = T.guard(st, "3");
+  st.forceDice = [3]; // needs 4
+  T.lookAround(st, g);
+  assert.strictEqual(g.state, "calm");
+  // one roll per guard per freeze: looking again doesn't roll again
+  st.forceDice = [6];
+  T.lookAround(st, g);
+  assert.strictEqual(g.state, "calm");
+  assert.deepStrictEqual(st.forceDice, [6]);
+});
+
+test("freezing: a good roll spots him", () => {
+  const st = game();
+  st.lampOn = false; // no lamp light in the way of the sums
+  clearSquad(st, ["D"]);
+  place(st, "D", 11, 6, "sneak");
+  Rules.freeze(st, "D");
+  const g = T.guard(st, "3");
+  st.forceDice = [4];
+  T.lookAround(st, g);
+  assert.strictEqual(g.state, "alerted");
+});
+
+test("freezing: easier to spot close up or lit, harder lying flat; right beside him he's always found", () => {
+  const st = game();
+  st.lampOn = false; // no lamp light in the way of the sums
+  clearSquad(st, ["D"]);
+  const g = T.guard(st, "3");
+  place(st, "D", 11, 6, "crawl");
+  Rules.freeze(st, "D");
+  assert.strictEqual(Rules.freezeNeed(st, g, T.man(st, "D")), 5, "lying flat, three squares off");
+  place(st, "D", 12, 6);
+  assert.strictEqual(Rules.freezeNeed(st, g, T.man(st, "D")), 3, "two squares off");
+  place(st, "D", 13, 6);
+  st.forceDice = [1];
+  T.lookAround(st, g);
+  assert.strictEqual(g.state, "alerted", "right beside him");
+});
+
+test("freezing in the lamp light is riskier", () => {
+  const st = game();
+  clearSquad(st, ["D"]);
+  place(st, "D", 11, 6, "sneak"); // in the lamp's light, three squares from Sentry 3
+  Rules.freeze(st, "D");
+  assert.strictEqual(Rules.freezeNeed(st, T.guard(st, "3"), T.man(st, "D")), 3);
+});
+
+test("a frozen man thaws when his next turn starts", () => {
+  const st = game();
+  clearSquad(st, ["R"]);
+  place(st, "R", 1, 12, "crawl");
+  Rules.freeze(st, "R");
+  Rules.endTurn(st);
+  const r = T.man(st, "R");
+  assert.ok(!r.frozen && !r.moved && !r.acted);
 });
 
 // ---- run ----

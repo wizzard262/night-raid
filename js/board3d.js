@@ -452,6 +452,12 @@ var Board = (function () {
         e.fig.add(e.watch);
       }
       if (!m.overwatch && e.watch) { e.fig.remove(e.watch); e.watch = null; }
+      if (m.frozen && !e.frozen) {
+        e.frozen = label("frozen", { color: "#0e1210", bg: "#84c0e2", h: 0.24 });
+        e.frozen.position.y = 1.25;
+        e.fig.add(e.frozen);
+      }
+      if (!m.frozen && e.frozen) { e.fig.remove(e.frozen); e.frozen = null; }
     });
 
     // the guards

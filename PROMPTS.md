@@ -76,3 +76,9 @@ Each of Steve's prompts about the game, in short, and what was done.
 - Steve: what levels of alert do the guards have? Then: show the alert level icon above each guard
 - Every guard now has an icon over his head, in the camp alert box's colours: green – calm, amber ? suspicious, red ! alerted, dark red !! hunting (the alarm is up)
 - Tests: 31 rule tests pass; screenshots 07
+
+## 11. Freezing (v7)
+
+- Steve: when a guard is suspicious and may turn to see us, can we freeze in position and hope he can't see us as we're not moving? It mustn't always work: there must be some risk. He picked: a Freeze order with a dice roll
+- **Freeze** (on the man's menu, before he moves): it takes his whole turn, no move and no action. Until his next turn, a guard who would see him rolls instead: he spots him on 4+, one easier if the man is lit, two easier within 2 squares, one harder if he's lying flat (crawl pace); right beside him he's always found. One roll per guard per freeze. The log gives each roll; "Unseen" floats over him when it misses
+- Tests: 36 rule tests pass (5 new); screenshots 08
