@@ -135,3 +135,12 @@ Each of Steve's prompts about the game, in short, and what was done.
 - Assumed: a guard who neither walks nor sets anything off doesn't get a pause of his own (he turns along with the next guard), so the turn doesn't drag
 - `tools/shot.js` now waits for the guards to finish instead of a fixed time
 - Tests: 53 rule tests pass (2 new); screenshots 15 (15-guards-one-at-a-time: six moments of one guards' turn)
+
+## 19. Each target gets a bubble with the odds (v15)
+
+- Steve: when we pick a weapon, put the dialog and percentages next to each character, with a long pointy arrow word bubble if we need to move it so it doesn't block any other characters or actions
+- Picking the knife or a gun now puts a red bubble beside each target with his name and the odds (kill %, what happens on a miss, the range). A thin red pointer runs from the bubble to him. Click a bubble (or his red ring) to strike
+- Each bubble goes as close to its target as it can without covering any man, guard, the dog, another bubble, the menu or the tip; when it has to move further out, the pointer just gets longer (`Pointer.placeBubble` in `js/pointer.js`)
+- The menu just says what to do, with Cancel; the list of targets has moved into the bubbles
+- Changed: with only one target, picking the weapon no longer fires at once; it shows his bubble first (click it, or press **Enter**). Assumed this is wanted, since Steve asked to see the odds beside each target when picking a weapon
+- Tests: 53 rule tests and 9 pointer tests pass (5 new); screenshots 16

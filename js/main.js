@@ -1,7 +1,7 @@
 // Night Raid: start-up, the bottom bar, the menu on a man, clicks, keys and the turn flow.
 // Layout (Steve, 2026-11-30, like Hedgerow): the board fills the screen, the bars are along the bottom,
 // and every order is on a menu in the top left corner, with a thin pointer to the man you click.
-const VERSION = 14;
+const VERSION = 15;
 
 var Game = (function () {
   const D = DATA;
@@ -17,6 +17,9 @@ var Game = (function () {
   const POINTER_TIP_GAP = 14;     // the point stops this many pixels short of him
   const POINTER_HALF_WIDTH = 4;   // half the pointer's width where it leaves the menu, in pixels
   const KNIFE_REACH_MS = 250;     // a knife man reaches his target this long after he lunges
+  const BUBBLE_TIP_GAP = 10;      // a target bubble's pointer stops this many pixels short of him
+  const TOWER_CHEST = 3.9;        // the tower guard's chest, in board units above the ground
+  const FIGURE_HALF_WIDTH = 16;   // half a figure's width on screen, for keeping bubbles off him
   const STEP_PAUSE_MS = 300;      // the pause after each guard's go, before the next guard moves
   let hoverCell = null;   // the square under the mouse
   let evDone = 0;         // how many of st.events have been shown
@@ -73,6 +76,7 @@ var Game = (function () {
   function refresh() {
     renderBars();
     if (menuOpen) renderMenu();
+    renderBubbles();
     refreshOverlay();
   }
 
@@ -256,12 +260,11 @@ var Game = (function () {
       parts.push('<div class="mnote">Click an amber square to throw the stone there</div>');
       parts.push('<button type="button" data-act="cancel"><b>Cancel</b><span>Esc</span></button>');
     } else if (mode) {
+      // the targets and their odds are in bubbles beside them
       const list = mode === "knife" ? a.knife : a.shoot;
-      parts.push(`<div class="mnote">${mode === "knife" ? "Knife who?" : "Fire the " + w.name + " at:"}</div>`);
-      list.forEach(t => {
-        const odds = oddsText(m, t, mode);
-        parts.push(`<button type="button" class="target" data-t="${t.id}"><b>${cap(t.name)}</b><span>${odds}</span></button>`);
-      });
+      const what = mode === "knife" ? "Knife who?" : "Fire the " + w.name + " at who?";
+      const how = list.length === 1 ? "Click his bubble or the red ring, or press Enter" : "Click a bubble or a red ring";
+      parts.push(`<div class="mnote">${what} ${how}. The odds are in each bubble.</div>`);
       parts.push('<button type="button" data-act="cancel"><b>Cancel</b><span>Esc</span></button>');
     } else {
       // pace: before he moves
@@ -342,35 +345,150 @@ var Game = (function () {
     followMan();
   }
 
-  // Redraw the pointer every frame while the menu is open (the view can turn and the man can move)
+  // Redraw the pointers every frame while the menu or the target bubbles are up (the view can turn and men can move)
   function followMan() {
     // one loop at a time
     if (pointerLoop) return;
-    // each frame: redraw, or stop once the menu has closed
+    // each frame: redraw, or stop once there's nothing to point from
     const step = () => {
-      if (!menuOpen) { pointerLoop = 0; hidePointer(); return; }
+      if (!menuOpen && !bubblesUp()) { pointerLoop = 0; hidePointer(); return; }
       drawPointer();
       pointerLoop = requestAnimationFrame(step);
     };
     pointerLoop = requestAnimationFrame(step);
   }
 
-  // A thin wedge: wide at the menu's edge, coming to a point just short of the man
+  // The pointers: a thin green wedge from the menu to the man, and a red one from each target's bubble to him
   function drawPointer() {
-    // the man the menu is for
+    const shapes = [];
+    // the menu's: wide at the menu's edge, coming to a point just short of the man
     const m = man(selected);
-    if (!m || !menuOpen) { hidePointer(); return; }
-    // where he is on screen, and where the menu is
-    const to = Board.screenPos(m.c, m.r, POINTER_HEIGHT);
-    const box = menuBox();
-    const shape = Pointer.wedge(box, to, { tipGap: POINTER_TIP_GAP, halfWidth: POINTER_HALF_WIDTH });
-    // no pointer when he's under the menu or right beside it
-    if (!shape) { hidePointer(); return; }
-    // draw it
+    if (m && menuOpen) {
+      const to = Board.screenPos(m.c, m.r, POINTER_HEIGHT);
+      const shape = Pointer.wedge(menuBox(), to, { tipGap: POINTER_TIP_GAP, halfWidth: POINTER_HALF_WIDTH });
+      // (none when he's under the menu or right beside it)
+      if (shape) shapes.push({ d: shape, kind: "" });
+    }
+    // each target bubble's, after moving the bubbles to where they cover nobody
+    placeBubbles().forEach(shape => shapes.push({ d: shape, kind: "aim" }));
+    // nothing to draw
+    if (!shapes.length) { hidePointer(); return; }
+    // draw them
     const svg = $("pointer");
-    svg.querySelector("path").setAttribute("d", shape);
+    svg.innerHTML = shapes.map(s => `<path class="${s.kind}" d="${s.d}"/>`).join("");
     // (an svg has no "hidden" property, so it's the attribute itself)
     svg.removeAttribute("hidden");
+  }
+
+  // =====================================================================
+  // Picking a target: a bubble beside each one with the odds, pointing at him
+  // =====================================================================
+  // The targets on offer, while picking one for the knife or a gun
+  function targetList() {
+    if (busy || !st || st.over) return [];
+    if (mode !== "knife" && mode !== "shoot") return [];
+    const a = Rules.actions(st, selected);
+    return mode === "knife" ? a.knife : a.shoot;
+  }
+
+  function bubblesUp() {
+    return $("bubbles").children.length > 0;
+  }
+
+  // One bubble a target: his name and the odds; click it to strike
+  function renderBubbles() {
+    const box = $("bubbles");
+    const list = targetList();
+    const m = man(selected);
+    // nothing to pick: no bubbles
+    if (!list.length || !m) {
+      box.innerHTML = "";
+      return;
+    }
+    // the bubbles
+    box.innerHTML = list.map(t => `<button type="button" class="bubble" data-t="${t.id}"><b>${cap(t.name)}</b><span>${oddsText(m, t, mode)}</span></button>`).join("");
+    // a click on one strikes him
+    box.querySelectorAll("[data-t]").forEach(b => b.addEventListener("click", ev => {
+      ev.stopPropagation();
+      strike(b.dataset.t);
+    }));
+    // put them in place now, and keep them there as the view turns
+    drawPointer();
+    followMan();
+  }
+
+  // Move each bubble to a spot near its target that covers no other man, guard, bubble or the menu.
+  // Gives the pointer shapes, one a bubble.
+  function placeBubbles() {
+    const list = targetList();
+    const bubbles = [...$("bubbles").children];
+    if (!list.length || bubbles.length !== list.length) return [];
+    const stage = $("stage");
+    const bounds = { width: stage.clientWidth, height: stage.clientHeight };
+    // what not to cover: every man and guard, the menu and the tip at the foot of the board
+    const avoid = figureBoxes();
+    if (menuOpen) avoid.push(menuBox());
+    if (!$("tip").hidden) avoid.push(boxOf($("tip")));
+    // each target in turn; each bubble placed is one more thing for the next to avoid
+    const shapes = [];
+    list.forEach((t, i) => {
+      const bubble = bubbles[i];
+      const to = targetPoint(t.id);
+      const size = { width: bubble.offsetWidth, height: bubble.offsetHeight };
+      const box = Pointer.placeBubble(to, size, avoid, bounds);
+      bubble.style.left = box.left + "px";
+      bubble.style.top = box.top + "px";
+      avoid.push(box);
+      // the long thin pointer from the bubble to him
+      const shape = Pointer.wedge(box, to, { tipGap: BUBBLE_TIP_GAP, halfWidth: POINTER_HALF_WIDTH });
+      if (shape) shapes.push(shape);
+    });
+    return shapes;
+  }
+
+  // Where a target's chest is on the screen (the tower guard is up his tower)
+  function targetPoint(id) {
+    const s = targetSpot(id);
+    const height = s.tower ? TOWER_CHEST : POINTER_HEIGHT;
+    return Board.screenPos(s.c, s.r, height);
+  }
+
+  // A box round every living man, guard and the dog on screen, from his feet to above his head
+  function figureBoxes() {
+    const boxes = [];
+    // one figure: from his feet up to his badge
+    const add = (c, r, low, high) => {
+      const foot = Board.screenPos(c, r, low);
+      const head = Board.screenPos(c, r, high);
+      const left = Math.min(foot.x, head.x) - FIGURE_HALF_WIDTH;
+      const width = Math.abs(foot.x - head.x) + FIGURE_HALF_WIDTH * 2;
+      boxes.push({ left, top: head.y - 10, width, height: foot.y - head.y + 20 });
+    };
+    // the squad
+    st.squad.filter(m => m.alive).forEach(m => add(m.c, m.r, 0, 1.4));
+    // the guards (the tower guard up on his platform)
+    st.guards.filter(g => g.state !== "dead").forEach(g => {
+      if (g.tower) {
+        const s = targetSpot(g.id);
+        add(s.c, s.r, TOWER_CHEST - 0.9, TOWER_CHEST + 1.2);
+      } else add(g.c, g.r, 0, 1.9);
+    });
+    // the dog
+    if (st.dog.alive) add(st.dog.c, st.dog.r, 0, 0.6);
+    return boxes;
+  }
+
+  // An element's box on the stage, in pixels
+  function boxOf(el) {
+    return { left: el.offsetLeft, top: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight };
+  }
+
+  // Enter while picking a target, with only one on offer: strike him
+  function fireAtOnlyTarget() {
+    const list = targetList();
+    if (list.length !== 1) return false;
+    strike(list[0].id);
+    return true;
   }
 
   // The menu's box on the stage, in pixels
@@ -411,7 +529,7 @@ var Game = (function () {
       const a = Rules.actions(st, m.id);
       const list = mode === "knife" ? a.knife : a.shoot;
       opts.targets = list.map(t => targetSpot(t.id));
-      tip("Pick a target: click a red ring, or a name in the menu. <kbd>Esc</kbd> cancels.");
+      tip("Pick a target: click his bubble or his red ring. <kbd>Esc</kbd> cancels.");
       Board.setOverlay(opts);
       return;
     }
@@ -476,8 +594,8 @@ var Game = (function () {
     if (id === "knife" || id === "shoot") {
       const a = Rules.actions(st, selected);
       const list = id === "knife" ? a.knife : a.shoot;
-      // only one choice: just do it
-      if (list.length === 1) { mode = id; strike(list[0].id); return; }
+      // show each target's bubble with the odds; click one to strike (picking the weapon again cancels)
+      if (!list.length) return;
       mode = mode === id ? null : id;
       openMenu();
       refresh();
@@ -627,6 +745,7 @@ var Game = (function () {
       if (k === "r") setPace("run");
       if (k === "k") { openMenu(); act("knife"); }
       if (k === "f") { openMenu(); act("shoot"); }
+      if (k === "enter" && fireAtOnlyTarget()) return;
       if (k === "e" || k === "enter") endTurn();
     });
   }

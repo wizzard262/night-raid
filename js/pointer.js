@@ -49,7 +49,51 @@ const Pointer = (() => {
     return "M" + [a, c, b].map(p => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" L") + " Z";
   }
 
-  return { wedge, _test: { nearestEdge, inside } };
+  // How much two boxes overlap, in square pixels
+  function overlapArea(a, b) {
+    const w = Math.min(a.left + a.width, b.left + b.width) - Math.max(a.left, b.left);
+    const h = Math.min(a.top + a.height, b.top + b.height) - Math.max(a.top, b.top);
+    if (w <= 0 || h <= 0) return 0;
+    return w * h;
+  }
+
+  // The places a bubble could go: in a ring round the target, nearest first, starting straight above him
+  const DISTANCES = [70, 110, 160, 220, 290];
+  const ANGLES = [-90, -50, -130, 0, 180, -20, -160, 40, 140, 90];
+
+  // Where a bubble of this size goes for a target at "to": near him, but covering no one and nothing in "avoid",
+  // and inside the board ("bounds": its width and height). Gives the bubble's box.
+  function placeBubble(to, size, avoid, bounds) {
+    const margin = 8;
+    let best = null;
+    // for each distance out, and each direction round him
+    DISTANCES.forEach(distance => {
+      ANGLES.forEach(angle => {
+        // the bubble centred on that spot
+        const rad = angle * Math.PI / 180;
+        const cx = to.x + Math.cos(rad) * distance;
+        const cy = to.y + Math.sin(rad) * distance;
+        const box = { left: cx - size.width / 2, top: cy - size.height / 2, width: size.width, height: size.height };
+        // it must fit on the board
+        const fits = box.left >= margin && box.top >= margin &&
+          box.left + box.width <= bounds.width - margin && box.top + box.height <= bounds.height - margin;
+        if (!fits) return;
+        // the cost: anything it covers counts heavily, then how far its pointer has to reach
+        const covered = avoid.reduce((sum, other) => sum + overlapArea(box, other), 0);
+        const cost = covered * 10 + distance;
+        if (!best || cost < best.cost) best = { box, cost };
+      });
+    });
+    // nowhere fits (a tiny board): just above him, kept on the board
+    if (!best) {
+      const left = Math.max(margin, Math.min(bounds.width - size.width - margin, to.x - size.width / 2));
+      const top = Math.max(margin, to.y - 70 - size.height / 2);
+      return { left, top, width: size.width, height: size.height };
+    }
+    return best.box;
+  }
+
+  return { wedge, placeBubble, _test: { nearestEdge, inside, overlapArea } };
 })();
 
 if (typeof module !== "undefined") module.exports = Pointer;

@@ -10,12 +10,12 @@
   - `js/rules.js`: the rules (no drawing, no page; tested in Node)
   - `js/models.js`: the 3D models: painted men posed by pace and state, flocked bases, barrack huts, crates, pines, posts and wire, the ground's texture
   - `js/board3d.js`: the 3D table, camera, overlays and picking; the moving bits (a thrown stone's arc, a knife man's lunge, the dead toppling over: `throwStone`, `lunge`, `startFall`)
-  - `js/pointer.js`: the shape of the thin pointer from the menu to the man
+  - `js/pointer.js`: the shape of the thin pointers (menu to man, bubble to target) and where each target bubble goes
   - `js/sound.js`: every sound made in code with Web Audio (no sound files)
   - `js/main.js`: the bottom bars, the menu on a man, clicks, keys and the turn flow
 - Decisions (Steve, 2026-11-30):
   - Turn order: all the commandos go, then all the guards; on screen the guards go one at a time (Steve, v14: `st.steps` from `Rules.endTurn(st, { steps: true })`, played by `playGuardSteps` in main.js)
-  - Layout, like Hedgerow: the board fills the screen, the bars along the bottom, every order on a menu for the man you click (`renderMenu` in main.js). Since v12 (Steve, 2026-11-30) the menu sits in the board's top left corner, out of the way, with a thin pointed wedge from it to the man (`placeMenu`, `drawPointer`; the shape is `js/pointer.js`, tested by `tests/pointer.test.js`)
+  - Layout, like Hedgerow: the board fills the screen, the bars along the bottom, every order on a menu for the man you click (`renderMenu` in main.js). Since v12 (Steve, 2026-11-30) the menu sits in the board's top left corner, out of the way, with a thin pointed wedge from it to the man (`placeMenu`, `drawPointer`; the shape is `js/pointer.js`, tested by `tests/pointer.test.js`). Picking a weapon (v15) puts a red bubble with the odds beside each target, placed to cover nobody, with a red pointer to him (`renderBubbles`, `placeBubbles`; `Pointer.placeBubble`); click it or press Enter for the only one
   - View: Hedgerow's tilted 3D camera (53°); hut roofs fade when someone is behind them; **T** or the Top-down button looks straight down
   - Looks (picked from `tools/looks.html`): figures C, painted miniatures at true scale (German M35 helmet, jackboots, pouches, Kar98k; commando Denison smock, cap comforter, blackened face, webbing, silenced Sten); bases 2, flocked round with a rim in the side's colour; scenery B, a wargames table (flocked mat with dirt paths and tufts, wooden barrack huts, wooden posts with sagging barbed wire, layered pines, wooden crates)
 - The rules (first version, numbers in `data.js` are first guesses):

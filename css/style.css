@@ -163,6 +163,17 @@ h1 { font-family: var(--f-type); font-weight: 400; font-size: 1.9rem; letter-spa
 /* ---- the menu for a man: top left, with a thin pointer down to him ---- */
 .pointer { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none; overflow: visible; }
 .pointer path { fill: var(--tommy); fill-opacity: .9; stroke: var(--night); stroke-width: 1; stroke-opacity: .6; stroke-linejoin: round; }
+.pointer path.aim { fill: var(--red); }
+
+/* ---- picking a target: a bubble beside each one, with the odds, pointing at him ---- */
+.bubbles { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
+.bubble { all: unset; position: absolute; pointer-events: auto; cursor: pointer; box-sizing: border-box; width: 190px;
+  display: flex; flex-direction: column; gap: 1px; padding: 5px 8px; border-radius: 6px;
+  background: rgba(36,22,21,.96); border: 1px solid var(--red); box-shadow: 0 4px 16px rgba(0,0,0,.55); }
+.bubble b { font-family: var(--f-head); font-weight: 600; font-size: .95rem; letter-spacing: .02em; }
+.bubble span { color: var(--ink); opacity: .8; font-size: .74rem; line-height: 1.3; }
+.bubble:hover { background: #3a1f1b; }
+.bubble:focus-visible { outline: 2px solid var(--noise); }
 .menu { position: absolute; z-index: 6; min-width: 220px; max-width: 260px; background: rgba(21,26,23,.97); border: 1px solid var(--tommy); border-radius: 6px;
   padding: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.6); display: flex; flex-direction: column; gap: 4px; }
 .menu .mhead { display: flex; justify-content: space-between; gap: 10px; padding: 2px 4px 4px; border-bottom: 1px dotted var(--line); }
