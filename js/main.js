@@ -1,7 +1,7 @@
 // Night Raid: start-up, the bottom bar, the menu on a man, clicks, keys and the turn flow.
 // Layout (Steve, 2026-11-30, like Hedgerow): the board fills the screen, the bars are along the bottom,
 // and every order is on a menu in the top left corner, with a thin pointer to the man you click.
-const VERSION = 16;
+const VERSION = 17;
 
 var Game = (function () {
   const D = DATA;
@@ -128,24 +128,40 @@ var Game = (function () {
     holdFor(0.6);
   }
 
+  // A guard's rifle shot lands: the roll floats up (and a ricochet if he missed)
+  function rifleResult(e, arrives) {
+    holdFor(arrives + 0.1);
+    setTimeout(() => {
+      Board.flash("Bang! " + rolled(e, e.hit ? "hit" : "miss"), e.tc, e.tr, e.hit ? "#e15c44" : "#e9b13c");
+      if (!e.hit) Sound.play("miss");
+    }, arrives * 1000);
+  }
+
   // A roll as it floats up over the board
   const rolled = (e, outcome) => `Rolled ${e.roll}, needed ${e.need}+: ${outcome}`;
 
   function playEvent(e) {
     switch (e.type) {
       case "noise": Board.ripple(e.x, e.y, e.radius); break;
-      case "suspicious": Board.flash("?", e.c, e.r, "#e9b13c"); Sound.play("suspicious"); break;
-      case "alert": Board.flash("! Spotted", e.c, e.r, "#e15c44", e.tower); Sound.play("shout"); break;
+      // the guards' reactions, said out loud and in a speech bubble over them
+      case "suspicious": Board.speak("Huh?", e.c, e.r, "#e9b13c"); Sound.say("Huh?", "wonder"); break;
+      case "alert": Board.speak("Achtung!", e.c, e.r, "#e15c44", e.tower); Sound.say("Achtung!", "shout"); break;
       case "bark": Board.flash("Woof!", e.c, e.r, "#e15c44"); Sound.play("bark"); break;
       case "alarm": banner("ALARM!", true); Sound.play("alarm"); break;
       case "knife": playKnife(e, rolled(e, e.silent ? "silent kill" : "kill"), "#8fc76f"); break;
-      case "shot": Sound.play(e.weapon); break;
+      // a shot: tracers fly to the target (a burst for the Sten); what happens waits until they get there
+      case "shot": holdFor(Board.muzzle(e.c, e.r, e.tc, e.tr, true, e.weapon === "sten" ? 4 : 1)); Sound.play(e.weapon); break;
       case "kill": Board.flash(e.roll ? rolled(e, "down") : "Down", e.c, e.r, "#8fc76f"); break;
       case "miss":
         if (e.knife) { playKnife(e, rolled(e, "he fights you off"), "#e9b13c"); break; }
         Board.flash(e.need ? rolled(e, "miss") : "Miss", e.c, e.r, "#e9b13c"); Sound.play("miss"); break;
-      case "rifle": Board.flash("Bang! " + rolled(e, e.hit ? "hit" : "miss"), e.tc, e.tr, e.hit ? "#e15c44" : "#e9b13c"); Sound.play("rifle"); break;
-      case "dead": Board.flash("Killed", e.c, e.r, "#e15c44"); Sound.play("dead"); break;
+      case "rifle":
+        // his tracer flies to the man he fired at; the result floats up as it gets there
+        Sound.play("rifle");
+        rifleResult(e, Board.muzzle(e.c, e.r, e.tc, e.tr, false, 1));
+        break;
+      // (the thud comes as he lands)
+      case "dead": Board.flash("Killed", e.c, e.r, "#e15c44"); break;
       case "papers": Board.flash("Papers taken", e.c, e.r, "#e1e4d6"); Board.hidePapersLabel(true); Sound.play("papers"); break;
       case "charge": Board.flash("Charge set", e.c, e.r, "#8fc76f"); Sound.play("charge"); break;
       case "boom": Sound.play("boom"); break;
@@ -154,7 +170,7 @@ var Game = (function () {
       case "overwatch": Board.flash("Overwatch", e.c, e.r, "#e9b13c"); Sound.play("watch"); break;
       case "freeze": Board.flash("Frozen", e.c, e.r, "#84c0e2"); break;
       case "binoculars": Board.flash("Watching the camp", e.c, e.r, "#84c0e2"); break;
-      case "unseen": Board.flash("Guard " + rolled(e, "unseen"), e.c, e.r, "#8fc76f"); Sound.play("suspicious"); break;
+      case "unseen": Board.flash("Guard " + rolled(e, "unseen"), e.c, e.r, "#8fc76f"); break;
       case "spotted": Board.flash("Guard " + rolled(e, "spotted"), e.c, e.r, "#e15c44"); break;
     }
   }

@@ -151,3 +151,13 @@ Each of Steve's prompts about the game, in short, and what was done.
 - Every guard's base now has a bold, softly glowing **red** ring and edge; every commando's is **blue** (the thin grey and green rims were too faint at night)
 - Assumed: guards red (the enemy), commandos blue; the letter and number badges stay as they were
 - Tests: 53 rule tests and 9 pointer tests pass; screenshots 17
+
+## 21. "Huh?", "Achtung!", real shots and tracers (v17)
+
+- Steve: make it clear when someone is suspicious: they go "Huh?"; if they see someone they shout "Achtung!". There are bing-bong noises: these should be proper shots (see Hedgerow) or proper reactions from the guards. Then: for shooting we need to see the shot travel from the shooter to the target, one, or more for a machine gun: a glowing yellow rod? (And: he does say Achtung, he shouts it)
+- **Voices**: a guard who hears something says "Huh?" (a speech bubble with an amber edge pops up over him); a guard who spots someone shouts "Achtung!" (red edge). Both are spoken with the browser's own speech, in a German voice when the computer has one, low and puzzled or sharp and loud
+- **Shots**: the guards' rifles are now real recordings (four CC0 bolt-action takes from Hedgerow, built into `js/sound-files.js` so the game still runs from the file), then the bolt being worked. The silenced Welrod, De Lisle and Sten are a muffled thump and the clack of the action; a miss zips off with a ricochet
+- **Tracers**: every shot is a glowing yellow rod flying from the muzzle to the target, with a muzzle flash (a small pale puff for the silenced guns). The Sten fires a burst of four. The roll, and the target falling, wait until the tracer gets there
+- **Bing-bongs gone**: no more tones for suspicious, spotted, unseen rolls or deaths (a death is the thud as he lands); overwatch is a bolt being worked; the alarm is a rising and falling siren wail instead of a two-tone beep
+- Assumed: the timer beeps when the charge is set stay (they're a timer)
+- Tests: 53 rule tests and 9 pointer tests pass; screenshots 18 (18-huh-and-achtung, 18-tracers: a De Lisle shot and a Sten burst in flight)

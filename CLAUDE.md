@@ -11,7 +11,7 @@
   - `js/models.js`: the 3D models: painted men posed by pace and state, flocked bases, barrack huts, crates, pines, posts and wire, the ground's texture
   - `js/board3d.js`: the 3D table, camera, overlays and picking; the moving bits (a thrown stone's arc, a knife man's lunge, the dead toppling over: `throwStone`, `lunge`, `startFall`)
   - `js/pointer.js`: the shape of the thin pointers (menu to man, bubble to target) and where each target bubble goes
-  - `js/sound.js`: every sound made in code with Web Audio (no sound files)
+  - `js/sound.js`: the sounds: real rifle recordings (`js/sound-files.js`: four CC0 takes from Hedgerow, built in as text so there's still no `fetch`), the rest made in code with Web Audio; the guards' voices ("Huh?", "Achtung!") with the browser's speech, German voice where there is one (`Sound.say`)
   - `js/main.js`: the bottom bars, the menu on a man, clicks, keys and the turn flow
 - Decisions (Steve, 2026-11-30):
   - Turn order: all the commandos go, then all the guards; on screen the guards go one at a time (Steve, v14: `st.steps` from `Rules.endTurn(st, { steps: true })`, played by `playGuardSteps` in main.js)
@@ -37,5 +37,6 @@
   - Tricks (Steve, 2026-11-30): throw a stone (6 squares, noise 3 where it lands); shoot out the lamp (darkens the yard); overwatch (a gunman fires at the first guard who steps into his view in the guards' turn)
   - Once the alarm is up the guards hunt by leads (`st.leads`: last seen or heard), not by knowing where everyone is
   - Win: papers carried by a living man, charge set, every living man outside the wire. Rated Ghosts (no alarm, nobody lost), Quiet (no alarm) or Loud. Lose: everyone dead, or the sapper dead before the charge is set
+- Guards' reactions (Steve, 2026-11-30, v17): suspicious says "Huh?", spotting someone shouts "Achtung!", each in a speech bubble over him (`Board.speak`); every shot is a glowing yellow tracer from shooter to target, a burst of four for the Sten (`Board.muzzle`); no beeps for reactions
 - Seeing things happen (Steve, 2026-11-30, v13): events wait their turn while something is still moving (`holdFor` in main.js), so a stone's noise ring and the guards' reactions come when it lands
 - Repo `wizzard262/night-raid` (public); live on GitHub Pages from `main`: https://wizzard262.github.io/night-raid/ . On the harriercarrier.com home page as a banner (`HarrierCarrierWebsite/assets/night_raid_banner*.webp`, made by `node tools/make-banner.js`)

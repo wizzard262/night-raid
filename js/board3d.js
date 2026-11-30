@@ -367,6 +367,8 @@ var Board = (function () {
   const stones = [];        // stones in the air, bouncing, then lying there a moment
   const puffs = [];         // little puffs of dust where a stone lands
   const lunges = [];        // a knife man darting at his target and back
+  const speeches = [];      // speech bubbles over the guards: "Huh?", "Achtung!"
+  const shots = [];         // muzzle flashes and the line of a shot, fading fast
 
   const icons = {};
   function icon(kind) {
@@ -545,6 +547,151 @@ var Board = (function () {
       if (l.t >= LUNGE_TIME) {
         l.ent.goal = { x: l.home.x, z: l.home.z };
         lunges.splice(i, 1);
+      }
+    }
+  }
+
+  // A speech bubble drawn on a canvas: rounded, with a little tail pointing down to the speaker
+  function speechSprite(text, edge) {
+    const cv = document.createElement("canvas");
+    const ctx = cv.getContext("2d");
+    const font = '700 50px "Barlow Condensed", sans-serif';
+    ctx.font = font;
+    const w = Math.ceil(ctx.measureText(text).width) + 44;
+    const h = 96;
+    cv.width = w;
+    cv.height = h;
+    // the bubble: a rounded box with a tail, pale with a border in the speaker's mood
+    const box = { x: 4, y: 4, w: w - 8, h: 62, r: 16 };
+    ctx.beginPath();
+    ctx.moveTo(box.x + box.r, box.y);
+    ctx.arcTo(box.x + box.w, box.y, box.x + box.w, box.y + box.h, box.r);
+    ctx.arcTo(box.x + box.w, box.y + box.h, box.x, box.y + box.h, box.r);
+    ctx.lineTo(w / 2 + 12, box.y + box.h);
+    ctx.lineTo(w / 2, h - 4);
+    ctx.lineTo(w / 2 - 12, box.y + box.h);
+    ctx.arcTo(box.x, box.y + box.h, box.x, box.y, box.r);
+    ctx.arcTo(box.x, box.y, box.x + box.w, box.y, box.r);
+    ctx.closePath();
+    ctx.fillStyle = "#f1ecdc";
+    ctx.fill();
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = edge;
+    ctx.stroke();
+    // the words
+    ctx.font = font;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#14110d";
+    ctx.fillText(text, w / 2, box.y + box.h / 2 + 2);
+    const tex = new THREE.CanvasTexture(cv);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+    sp.renderOrder = 22;
+    // world size: half a square high per 64 pixels
+    sp.userData.size = { x: 0.5 * w / 64, y: 0.5 * h / 64 };
+    return sp;
+  }
+
+  // A guard says something: a bubble pops up over his head, stays a moment, then fades
+  function speak(text, c, r, edge, high) {
+    const sp = speechSprite(text, edge);
+    sp.position.set(wx(c), high ? 4.7 : 2.45, wz(r));
+    sp.scale.set(0.01, 0.01, 1);
+    scene.add(sp);
+    speeches.push({ sp, t: 0 });
+  }
+
+  function updateSpeeches(dt) {
+    for (let i = speeches.length - 1; i >= 0; i--) {
+      const b = speeches[i];
+      b.t += dt;
+      // pop in with a little overshoot, hold, then fade
+      const k = Math.min(1, b.t / 0.18);
+      const pop = k < 1 ? k * (1.15 - 0.15 * k) : 1;
+      const size = b.sp.userData.size;
+      b.sp.scale.set(size.x * pop, size.y * pop, 1);
+      b.sp.material.opacity = b.t < SPEECH_TIME ? 1 : Math.max(0, 1 - (b.t - SPEECH_TIME) / 0.4);
+      if (b.t > SPEECH_TIME + 0.4) {
+        scene.remove(b.sp);
+        b.sp.material.map.dispose();
+        b.sp.material.dispose();
+        speeches.splice(i, 1);
+      }
+    }
+  }
+
+  // A shot: a flash at the muzzle, then a glowing yellow tracer flying to the target (Steve: one a round, so a
+  // burst from the Sten is several). Gives the seconds until the last round arrives
+  function muzzle(c, r, tc, tr, quiet, rounds) {
+    // the tower guard fires from up his tower
+    const up = D.tower.some(([x, y]) => x === c && y === r) ? 3.6 : 0.9;
+    const from = new THREE.Vector3(wx(c), up, wz(r));
+    const to = new THREE.Vector3(wx(tc), 0.8, wz(tr));
+    const count = rounds || 1;
+    // how long each round takes to get there
+    const travel = Math.max(TRACER_MIN_TIME, from.distanceTo(to) / TRACER_SPEED);
+    for (let i = 0; i < count; i++) {
+      // each round a moment after the last, a hair off the line
+      const wobble = new THREE.Vector3((Math.random() - 0.5) * 0.15 * i, (Math.random() - 0.5) * 0.1 * i, (Math.random() - 0.5) * 0.15 * i);
+      shots.push({ from: from.clone(), to: to.clone().add(wobble), travel, t: -i * BURST_GAP, quiet, rod: null, flash: null });
+    }
+    const arrives = (count - 1) * BURST_GAP + travel;
+    // anyone this shot kills waits for it to reach him before he falls
+    fallers.forEach(f => { if (f.t < 0.05) f.t = Math.min(f.t, -arrives); });
+    return arrives;
+  }
+
+  let flashTex = null;
+  function flashTexture() {
+    if (!flashTex) flashTex = radialTexture("255,255,255");
+    return flashTex;
+  }
+
+  // A tracer: a short glowing yellow rod, with a soft glow round it
+  function tracerRod() {
+    const g = new THREE.Group();
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, TRACER_LENGTH, 6), new THREE.MeshBasicMaterial({ color: 0xfff0a0, transparent: true }));
+    // the cylinder stands up its own y axis: lay it along z, the way it flies
+    rod.rotation.x = Math.PI / 2;
+    g.add(rod);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTexture(), color: 0xffd040, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    glow.scale.set(0.9, 0.9, 1);
+    g.add(glow);
+    g.renderOrder = 19;
+    return g;
+  }
+
+  function updateShots(dt) {
+    for (let i = shots.length - 1; i >= 0; i--) {
+      const s = shots[i];
+      s.t += dt;
+      // not fired yet (later rounds of a burst)
+      if (s.t < 0) continue;
+      // fired: the muzzle flash and the tracer appear
+      if (!s.rod) {
+        s.rod = tracerRod();
+        s.rod.position.copy(s.from);
+        s.rod.lookAt(s.to);
+        scene.add(s.rod);
+        const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTexture(), color: s.quiet ? 0xbfd3e0 : 0xffc060, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+        const size = s.quiet ? 0.5 : 1.3;
+        flash.scale.set(size, size, 1);
+        flash.position.copy(s.from);
+        scene.add(flash);
+        s.flash = flash;
+      }
+      // the flash is gone in a blink
+      s.flash.material.opacity = Math.max(0, 1 - s.t / 0.12);
+      // the tracer flies along the line
+      const k = Math.min(1, s.t / s.travel);
+      s.rod.position.lerpVectors(s.from, s.to, k);
+      // there: gone
+      if (k >= 1) {
+        scene.remove(s.rod);
+        scene.remove(s.flash);
+        s.rod.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+        s.flash.material.dispose();
+        shots.splice(i, 1);
       }
     }
   }
@@ -911,6 +1058,11 @@ var Board = (function () {
   const FALL_DELAY = 0.25;  // seconds before a dying man starts to fall (a knife man is still reaching him)
   const FALL_TIME = 0.55;   // seconds to fall flat
   const LUNGE_TIME = 0.6;   // seconds for a knife man to dart in and back
+  const SPEECH_TIME = 1.6;  // seconds a guard's speech bubble stays before it fades
+  const TRACER_SPEED = 22;  // squares a second a tracer flies (slow enough to see)
+  const TRACER_MIN_TIME = 0.15; // even a shot at a man beside you takes this long, so you see it
+  const TRACER_LENGTH = 0.55;   // how long the glowing rod is
+  const BURST_GAP = 0.09;   // seconds between the rounds of a burst
   const still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   function moving() {
@@ -989,6 +1141,8 @@ var Board = (function () {
     updateStones(dt);
     updatePuffs(dt);
     updateLunges(dt);
+    updateSpeeches(dt);
+    updateShots(dt);
 
     updateRoofs();
     renderer.render(scene, camera);
@@ -1054,7 +1208,7 @@ var Board = (function () {
   }
 
   return {
-    init, sync, setOverlay, flash, ripple, setView, isTop, moving, resize, hidePapersLabel, screenPos, throwStone, lunge,
+    init, sync, setOverlay, flash, ripple, setView, isTop, moving, resize, hidePapersLabel, screenPos, throwStone, lunge, speak, muzzle,
     onThud: fn => { handlers.thud = fn; },
     onTurn: fn => { handlers.turn = fn; },
     onClick: fn => { handlers.click = fn; },
