@@ -107,7 +107,7 @@ test("anyone in the lamp light is seen at mid range", () => {
   const st = game();
   const g = T.guard(st, "3");
   g.c = 14; g.r = 11; g.face = 270; // looking north towards the lamp
-  assert.ok(Rules.inLamp(12, 8));
+  assert.ok(Rules.inLamp(st, 12, 8));
   assert.ok(Rules.canSee(st, g, 12, 7, { run: false }) || Rules.canSee(st, g, 13, 7, { run: false }));
 });
 
@@ -248,7 +248,7 @@ test("the papers fall when their carrier is shot, and can be picked up", () => {
   st.alarm = true;
   st.forceDice = [6];
   const g = T.guard(st, "3");
-  g.c = 8; g.r = 7; g.state = "hunting";
+  g.c = 8; g.r = 7; g.face = 90; g.state = "hunting";
   // just this guard's shot
   st.guards.forEach(x => { if (x !== g) x.state = "dead"; });
   Rules.endTurn(st);
@@ -280,6 +280,8 @@ test("two hundred games of random moves run without errors and end sensibly", ()
         const a = Rules.actions(st, m.id);
         if (a.knife.length) Rules.knife(st, m.id, a.knife[0].id);
         else if (a.shoot.length && rnd() < 0.5) Rules.shoot(st, m.id, a.shoot[0].id);
+        if (a.stone && rnd() < 0.15) { const cells = Rules.stoneCells(st, m); const c = pick(cells); Rules.throwStone(st, m.id, c[0], c[1]); }
+        if (a.overwatch && rnd() < 0.2) Rules.overwatch(st, m.id);
         if (a.papers) Rules.takePapers(st, m.id);
         if (a.charge) Rules.setCharge(st, m.id);
       });
@@ -296,6 +298,73 @@ test("two hundred games of random moves run without errors and end sensibly", ()
     if (st.alarm) alarms++;
   }
   assert.ok(alarms > 0, "random play should sometimes raise the alarm");
+});
+
+test("a thrown stone makes the guards who hear it go and look there", () => {
+  const st = game();
+  clearSquad(st, ["D"]);
+  place(st, "D", 8, 8, "crawl");
+  const g = T.guard(st, "3");
+  g.c = 11; g.r = 6;
+  const p = Rules.previewStone(st, "D", 12, 7);
+  assert.ok(p.heard.includes("Sentry 3"));
+  assert.ok(Rules.throwStone(st, "D", 12, 7));
+  assert.strictEqual(g.state, "suspicious");
+  assert.deepStrictEqual(g.spot, [12, 7]);
+  assert.ok(T.man(st, "D").acted);
+});
+
+test("a stone can't go further than six squares or onto a roof", () => {
+  const st = game();
+  clearSquad(st, ["D"]);
+  place(st, "D", 4, 9, "crawl");
+  assert.ok(!Rules.throwStone(st, "D", 12, 9), "eight squares away");
+  assert.ok(!Rules.throwStone(st, "D", 8, 5), "the HQ roof");
+});
+
+test("shooting out the lamp makes the yard dark", () => {
+  const st = game();
+  clearSquad(st, ["R"]);
+  place(st, "R", 6, 8, "crawl");
+  assert.ok(Rules.actions(st, "R").shoot.some(x => x.id === "lamp"), "the lamp is a target");
+  st.forceDice = [6];
+  Rules.shoot(st, "R", "lamp");
+  assert.ok(!st.lampOn);
+  assert.ok(!Rules.inLamp(st, 12, 8));
+  st.squad.forEach(m => { m.acted = false; });
+  assert.ok(!Rules.actions(st, "R").shoot.some(x => x.id === "lamp"), "nothing left to shoot out");
+});
+
+test("a man on overwatch shoots the first guard who walks into his view", () => {
+  const st = game();
+  clearSquad(st, ["R"]);
+  // only Sentry 2, walking south past the radar hut; Rees waits east of it
+  st.guards.forEach(g => { if (g.id !== "2") g.state = "dead"; });
+  st.dog.alive = false;
+  place(st, "R", 20, 13, "crawl");
+  const g2 = T.guard(st, "2");
+  for (let turn = 0; turn < 3 && g2.state !== "dead"; turn++) {
+    assert.ok(Rules.overwatch(st, "R"));
+    st.forceDice = [6];
+    Rules.endTurn(st);
+  }
+  assert.strictEqual(g2.state, "dead");
+  assert.deepStrictEqual([g2.c, g2.r], [14, 13], "shot as he stepped out from behind the hut");
+});
+
+test("once the alarm is up, guards hunt where they last saw you, not where you are", () => {
+  const st = game();
+  clearSquad(st, ["A"]);
+  place(st, "A", 0, 3, "crawl"); // in the woods, far from anyone
+  st.alarm = true;
+  st.guards.forEach(g => { if (g.state !== "dead") g.state = "hunting"; });
+  st.leads = { old: { c: 6, r: 3 } };
+  st.forceDice = Array(20).fill(6);
+  const g1 = T.guard(st, "1");
+  const d0 = Math.hypot(g1.c - 6, g1.r - 3);
+  Rules.endTurn(st);
+  assert.ok(T.man(st, "A").alive, "nobody could see him, so nobody shot him");
+  assert.ok(Math.hypot(g1.c - 6, g1.r - 3) < d0, "Sentry 1 went towards the lead");
 });
 
 // ---- run ----

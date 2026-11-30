@@ -1,7 +1,7 @@
 // Night Raid: start-up, the bottom bar, the menu on a man, clicks, keys and the turn flow.
 // Layout (Steve, 2026-11-30, like Hedgerow): the board fills the screen, the bars are along the bottom,
 // and every order is on a menu that pops up beside the man you click.
-const VERSION = 3;
+const VERSION = 4;
 
 var Game = (function () {
   const D = DATA;
@@ -9,7 +9,7 @@ var Game = (function () {
 
   let st = null;          // the game state (js/rules.js)
   let selected = "D";     // the man whose orders are shown
-  let mode = null;        // null, or "knife" / "shoot" while picking a target
+  let mode = null;        // null, or "knife" / "shoot" while picking a target, or "stone" while picking where to throw
   let menuOpen = false;   // the menu beside the selected man
   let hoverCell = null;   // the square under the mouse
   let evDone = 0;         // how many of st.events have been shown
@@ -101,6 +101,9 @@ var Game = (function () {
       case "papers": Board.flash("Papers taken", e.c, e.r, "#e1e4d6"); Board.hidePapersLabel(true); Sound.play("papers"); break;
       case "charge": Board.flash("Charge set", e.c, e.r, "#8fc76f"); Sound.play("charge"); break;
       case "boom": Sound.play("boom"); break;
+      case "stone": Board.flash("Clatter", e.c, e.r, "#84c0e2"); Sound.play("stone"); break;
+      case "lampout": Board.flash("Lamp out", e.c, e.r, "#8fc76f"); Sound.play("glass"); break;
+      case "overwatch": Board.flash("Overwatch", e.c, e.r, "#e9b13c"); Sound.play("watch"); break;
     }
   }
 
@@ -151,6 +154,7 @@ var Game = (function () {
         tags.push(`<i class="${m.acted ? "used" : ""}">act</i>`);
         if (Rules.isOutside(m.c, m.r)) tags.push('<i class="out">out</i>');
         if (carrier && carrier.id === m.id) tags.push('<i class="out">papers</i>');
+        if (m.overwatch) tags.push('<i class="watch">watching</i>');
       }
       return `<button type="button" class="man${m.id === selected ? " sel" : ""}${m.alive ? "" : " gone"}" data-id="${m.id}" ${m.alive ? "" : "disabled"}>
         <span class="tok">${m.id}</span>
@@ -196,7 +200,10 @@ var Game = (function () {
     const parts = [`<div class="mhead"><b>${m.name}</b><span>${state}</span></div>`];
 
     // picking a target: the targets with their odds
-    if (mode) {
+    if (mode === "stone") {
+      parts.push('<div class="mnote">Click an amber square to throw the stone there</div>');
+      parts.push('<button type="button" data-act="cancel"><b>Cancel</b><span>Esc</span></button>');
+    } else if (mode) {
       const list = mode === "knife" ? a.knife : a.shoot;
       parts.push(`<div class="mnote">${mode === "knife" ? "Knife who?" : "Fire the " + w.name + " at:"}</div>`);
       list.forEach(t => {
@@ -219,6 +226,8 @@ var Game = (function () {
       const acts = [];
       if (a.knife.length) acts.push(["knife", "🗡️ Knife", a.knife.length === 1 ? cap(a.knife[0].name) + (a.knife[0].sure ? ": sure, silent" : ": " + a.knife[0].need + "+") : a.knife.length + " in reach"]);
       if (a.shoot.length) acts.push(["shoot", "🎯 " + w.name, a.shoot.length + " in range"]);
+      if (a.overwatch) acts.push(["overwatch", "👁️ Overwatch", "shoots the first guard who steps into view"]);
+      if (a.stone) acts.push(["stone", "🪨 Throw a stone", "lures guards to where it lands"]);
       if (a.papers) acts.push(["papers", "📄 Take the papers", "noise 1"]);
       if (a.charge) acts.push(["charge", "💣 Set the charge", "goes off when you're clear"]);
       if (a.drag) acts.push(["drag", "Drag the body", "crawl only"]);
@@ -262,6 +271,18 @@ var Game = (function () {
     const opts = {};
     if (m && m.alive) opts.selected = { c: m.c, r: m.r };
 
+    // picking where to throw a stone: amber squares, and who would hear it land
+    if (mode === "stone" && m) {
+      opts.stone = { cells: Rules.stoneCells(st, m), noise: D.STONE_NOISE, hover: null };
+      const p = hoverCell ? Rules.previewStone(st, m.id, hoverCell.c, hoverCell.r) : null;
+      if (p) {
+        opts.stone.hover = hoverCell;
+        tip(p.heard.length ? `<span class="warn">${p.heard.join(", ")} would hear it and come to look.</span>` : "Nobody would hear it land there.", p.heard.length ? "warn" : "");
+      } else tip("Throw the stone: click an amber square. <kbd>Esc</kbd> cancels.");
+      Board.setOverlay(opts);
+      return;
+    }
+
     // picking a target: red rings
     if (mode && m) {
       const a = Rules.actions(st, m.id);
@@ -303,6 +324,7 @@ var Game = (function () {
   // Where a target stands on the board
   function targetSpot(id) {
     if (id === "dog") return { c: st.dog.c, r: st.dog.r };
+    if (id === "lamp") return { c: Math.floor(D.lamp.x), r: Math.floor(D.lamp.y) };
     const g = st.guards.find(x => x.id === id);
     if (g.tower) return { c: D.searchlight.x - 0.5, r: D.searchlight.y - 0.5, tower: true };
     return { c: g.c, r: g.r };
@@ -337,6 +359,8 @@ var Game = (function () {
       refresh();
       return;
     }
+    if (id === "stone") { mode = "stone"; closeMenu(); refresh(); return; }
+    if (id === "overwatch") Rules.overwatch(st, selected);
     if (id === "papers") Rules.takePapers(st, selected);
     if (id === "charge") Rules.setCharge(st, selected);
     if (id === "drag") Rules.drag(st, selected);
@@ -358,6 +382,12 @@ var Game = (function () {
 
   function onCell(cell) {
     if (!st || st.over || busy || Board.moving()) return;
+    // picking where to throw a stone
+    if (mode === "stone") {
+      if (Rules.throwStone(st, selected, cell.c, cell.r)) { mode = null; afterChange(); }
+      else { mode = null; refresh(); }
+      return;
+    }
     // picking a target
     if (mode) {
       const a = Rules.actions(st, selected);

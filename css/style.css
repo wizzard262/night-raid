@@ -75,6 +75,7 @@ h1 { font-family: var(--f-type); font-weight: 400; font-size: 1.9rem; letter-spa
 .tags i.used { border-color: var(--line); color: var(--muted); text-decoration: line-through; }
 .tags i.out { border-color: var(--noise); color: var(--noise); }
 .tags i.dead { border-color: var(--red); color: var(--red); }
+.tags i.watch { border-color: var(--amber); color: var(--amber); }
 
 .btns { display: grid; gap: 5px; }
 .btns.three { grid-template-columns: repeat(3, 1fr); }
@@ -159,14 +160,14 @@ h1 { font-family: var(--f-type); font-weight: 400; font-size: 1.9rem; letter-spa
 .tip .good { color: var(--tommy); }
 
 /* ---- the menu that pops up beside a man ---- */
-.menu { position: absolute; z-index: 6; min-width: 200px; max-width: 270px; background: rgba(21,26,23,.97); border: 1px solid var(--tommy); border-radius: 6px;
+.menu { position: absolute; z-index: 6; min-width: 220px; max-width: 260px; background: rgba(21,26,23,.97); border: 1px solid var(--tommy); border-radius: 6px;
   padding: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.6); display: flex; flex-direction: column; gap: 4px; }
 .menu .mhead { display: flex; justify-content: space-between; gap: 10px; padding: 2px 4px 4px; border-bottom: 1px dotted var(--line); }
 .menu .mhead b { font-family: var(--f-head); font-weight: 700; font-size: 1.05rem; }
 .menu .mhead span { color: var(--muted); font-size: .8rem; align-self: center; }
 .menu .mnote { font-size: .78rem; color: var(--muted); padding: 0 4px; }
 .menu .mrow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
-.menu button { all: unset; cursor: pointer; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 6px 8px; border-radius: 4px; border: 1px solid var(--line); background: #1a201c; }
+.menu button { all: unset; cursor: pointer; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 5px 8px; border-radius: 4px; border: 1px solid var(--line); background: #1a201c; }
 .menu button:hover:not(:disabled) { border-color: var(--muted); }
 .menu button:focus-visible { outline: 2px solid var(--noise); }
 .menu button b { font-family: var(--f-head); font-weight: 600; font-size: .95rem; letter-spacing: .02em; }

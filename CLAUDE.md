@@ -25,7 +25,9 @@
   - Knife from behind (outside his cone) on a guard who isn't alerted: silent, sure. Otherwise 4+ on a die (Doyle 3+); a miss and he shouts
   - Silenced weapons: Welrod (Ashby, 4 squares, 4+, noise 2), Sten (Mackay, 5 squares, 3+, noise 4), De Lisle (Rees, 12 squares, 4+ up to 5 then 5+, noise 2). A miss leaves the target alerted
   - The dog walks behind its handler and smells anyone within 2 squares, any direction: it barks and the handler is alerted. The tower guard watches the searchlight's beam, which sweeps each guards' turn
-  - Once the alarm is up, every guard closes in and shoots (5+ kills), and two men a turn come out of the barracks (six at most)
+  - Once the alarm is up, guards shoot (5+ kills) anyone they can see within 8 squares, and two men a turn come out of the barracks (six at most)
   - Bodies can be dragged (crawl only, the body one square behind)
+  - Tricks (Steve, 2026-11-30): throw a stone (6 squares, noise 3 where it lands); shoot out the lamp (darkens the yard); overwatch (a gunman fires at the first guard who steps into his view in the guards' turn)
+  - Once the alarm is up the guards hunt by leads (`st.leads`: last seen or heard), not by knowing where everyone is
   - Win: papers carried by a living man, charge set, every living man outside the wire. Rated Ghosts (no alarm, nobody lost), Quiet (no alarm) or Loud. Lose: everyone dead, or the sapper dead before the charge is set
 - Repo `wizzard262/night-raid` (public); live on GitHub Pages from `main`: https://wizzard262.github.io/night-raid/ . On the harriercarrier.com home page as a banner (`HarrierCarrierWebsite/assets/night_raid_banner*.webp`, made by `node tools/make-banner.js`)

@@ -70,7 +70,10 @@ var Sound = (function () {
     charge: () => { tone(1500, 1500, 0.05, 0.12, "square"); tone(1500, 1500, 0.05, 0.12, "square", 0.15); },
     miss: () => tone(300, 150, 0.2, 0.12, "triangle"),
     boom: () => { noiseBurst(1.8, 200, 0.4, 1, "lowpass"); tone(60, 25, 1.5, 0.6, "sine"); },
-    dead: () => tone(200, 80, 0.5, 0.15, "triangle")
+    dead: () => tone(200, 80, 0.5, 0.15, "triangle"),
+    stone: () => { [0, 0.09, 0.16].forEach((w, i) => noiseBurst(0.05, 2200 - i * 300, 6, 0.35 - i * 0.08, "bandpass", w)); },
+    glass: () => { for (let i = 0; i < 6; i++) tone(2400 + Math.random() * 2400, 1800, 0.12, 0.08, "triangle", i * 0.03); noiseBurst(0.25, 5000, 1, 0.2, "highpass"); },
+    watch: () => tone(330, 330, 0.08, 0.08, "square")
   };
 
   function play(name) {

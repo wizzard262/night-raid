@@ -75,6 +75,11 @@ var DATA = {
   PAPERS_NOISE: 1,   // opening the safe
   SCUFFLE: 1,        // a knife kill from the front
 
+  // ---- Tricks (Steve, 2026-11-30) ----
+  STONE_RANGE: 6,    // squares a man can throw a stone
+  STONE_NOISE: 3,    // how far its clatter carries: guards who hear it go to look
+  LAMP_NOISE: 2,     // the lamp's glass breaking
+
   // ---- Fighting ----
   KNIFE_FRONT: 4,    // a knife from the front, or on a guard who is alerted, needs this on a die
   ENEMY_HIT: 5,      // a guard's rifle shot kills on this

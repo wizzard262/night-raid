@@ -173,6 +173,7 @@ var Board = (function () {
   // The camp (built once)
   // =====================================================================
   const hutObjs = [];
+  let lampParts = [];       // the lamp's bulb, light and pool: off once it's shot out
 
   function buildCamp() {
     scene.add(new THREE.HemisphereLight(0x6f86a8, 0x14180f, 0.55));
@@ -253,6 +254,7 @@ var Board = (function () {
     pool.rotation.x = -Math.PI / 2;
     pool.position.set(lx, 0.02, lz);
     scene.add(pool);
+    lampParts = [bulb, lampLight, pool];
 
     // the alarm bell
     const [bc, br] = D.bell;
@@ -440,6 +442,13 @@ var Board = (function () {
         e.fig.add(e.papers);
       }
       if (!carrying && e.papers) { e.fig.remove(e.papers); e.papers = null; }
+      // a man on overwatch says so over his head
+      if (m.overwatch && !e.watch) {
+        e.watch = label("overwatch", { color: "#0e1210", bg: "#e9b13c", h: 0.24 });
+        e.watch.position.y = 1.25;
+        e.fig.add(e.watch);
+      }
+      if (!m.overwatch && e.watch) { e.fig.remove(e.watch); e.watch = null; }
     });
 
     // the guards
@@ -489,6 +498,7 @@ var Board = (function () {
 
     // the papers lying on the ground, the papers and charge rings
     papersMark.visible = st.papers.where === "safe";
+    lampParts.forEach(o => { o.visible = st.lampOn; });
     chargeMark.material.color.setHex(st.charge ? COL.tommy : COL.red);
     if (st.papers.where === "ground") {
       dropped.visible = true;
@@ -549,6 +559,23 @@ var Board = (function () {
       if (o.noise > 0) {
         overlay.add(flatRing(o.noise + 0.44, o.noise + 0.5, COL.noise, 0.9, wx(last[0]), wz(last[1]), 0.06));
         overlay.add(flatDisc(o.noise + 0.44, COL.noise, 0.07, wx(last[0]), wz(last[1]), 0.055));
+      }
+    }
+    // where a stone can land (amber), and how far its clatter carries from the hovered square
+    if (o.stone) {
+      const tileGeo = new THREE.PlaneGeometry(0.86, 0.86);
+      const tileMat = new THREE.MeshBasicMaterial({ color: COL.amber, transparent: true, opacity: 0.16, depthWrite: false });
+      o.stone.cells.forEach(([c, r]) => {
+        const m = new THREE.Mesh(tileGeo, tileMat);
+        m.rotation.x = -Math.PI / 2;
+        m.position.set(wx(c), 0.045, wz(r));
+        overlay.add(m);
+      });
+      if (o.stone.hover) {
+        const { c, r } = o.stone.hover, n = o.stone.noise;
+        overlay.add(flatRing(0.36, 0.46, COL.amber, 1, wx(c), wz(r), 0.07));
+        overlay.add(flatRing(n + 0.44, n + 0.5, COL.noise, 0.9, wx(c), wz(r), 0.06));
+        overlay.add(flatDisc(n + 0.44, COL.noise, 0.07, wx(c), wz(r), 0.055));
       }
     }
     if (o.selected) {

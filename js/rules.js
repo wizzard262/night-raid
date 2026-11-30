@@ -119,6 +119,8 @@ var Rules = (function () {
       bodies: [],
       papers: { where: "safe", carrier: null, c: null, r: null },
       charge: false,
+      lampOn: true,
+      leads: {},          // once the alarm is up: where the guards last saw or heard someone
       guards: D.guards.map(g => ({
         id: g.id, name: g.name, c: g.c, r: g.r, face: g.face,
         tower: !!g.tower, dog: !!g.dog, turns: g.turns || null, ti: 0,
@@ -129,7 +131,7 @@ var Rules = (function () {
       squad: D.squad.map(m => ({
         id: m.id, name: m.name, role: m.role, weapon: m.weapon, knife: m.knife || 0, charge: !!m.charge,
         c: m.c, r: m.r, pace: "sneak", moved: false, acted: false, alive: true,
-        dragging: null, path: [], moveSeq: 0, face: 0
+        dragging: null, overwatch: false, path: [], moveSeq: 0, face: 0
       }))
     };
     say(st, "Round 1. The wire is cut. Get the papers, set the charge, get out.", "info");
@@ -163,7 +165,9 @@ var Rules = (function () {
   // =====================================================================
   // Light and sight
   // =====================================================================
-  function inLamp(c, r) {
+  // In the lamp's light (until somebody shoots it out)
+  function inLamp(st, c, r) {
+    if (!st.lampOn) return false;
     return dist(centre(c, r), D.lamp) <= D.lamp.r;
   }
 
@@ -178,7 +182,7 @@ var Rules = (function () {
     return los(L, p);
   }
 
-  const isLit = (st, c, r) => inLamp(c, r) || inBeam(st, c, r);
+  const isLit = (st, c, r) => inLamp(st, c, r) || inBeam(st, c, r);
 
   // Can guard g see the square (c, r)? opts.run: the man there is running; opts.body: it's a body
   function canSee(st, g, c, r, opts) {
@@ -218,12 +222,14 @@ var Rules = (function () {
       return dist(src, eye(g)) <= reach;
     });
     if (radius > 0) event(st, { type: "noise", x, y, radius });
+    // once the alarm is up, a sound tells the hunters where to look
+    if (st.alarm && heard.length) st.leads.noise = { c: Math.floor(x), r: Math.floor(y) };
     heard.forEach(g => suspect(st, g, Math.floor(x), Math.floor(y), what));
     return heard.map(g => g.name);
   }
 
   // A guard heard something: he turns to look at once, and goes to look in his turn
-  function suspect(st, g, c, r, what) {
+  function suspect(st, g, c, r, what, saw) {
     if (st.alarm || g.state === "alerted" || g.state === "dead") return;
     const was = g.state;
     g.state = "suspicious";
@@ -231,7 +237,7 @@ var Rules = (function () {
     g.look = D.LOOK_TURNS;
     if (!g.tower && (g.c !== c || g.r !== r)) g.face = angleTo(eye(g), centre(c, r));
     if (was !== "suspicious") {
-      say(st, g.name + " heard " + what + " and turns to look.", "warn");
+      say(st, g.name + (saw ? " saw " : " heard ") + what + " and turns to look.", "warn");
       event(st, { type: "suspicious", c: g.c, r: g.r });
     }
     lookAround(st, g);
@@ -291,6 +297,7 @@ var Rules = (function () {
     if (dg.barkedTick === st.tick) return;
     dg.barkedTick = st.tick;
     say(st, "The dog smells " + m.name + " and barks!", "bad");
+    if (st.alarm) st.leads[m.id] = { c: m.c, r: m.r };
     event(st, { type: "bark", c: dg.c, r: dg.r });
     const handler = st.guards.find(g => g.dog);
     if (handler && handler.state !== "dead") alert(st, handler, m.c, m.r, m.name + " (the dog found him)");
@@ -300,6 +307,8 @@ var Rules = (function () {
 
   function raiseAlarm(st, why) {
     if (st.alarm) return;
+    // what every alerted guard saw is where the hunt starts
+    living(st).forEach(g => { if (g.state === "alerted" && g.spot) st.leads["spot" + g.id] = { c: g.spot[0], r: g.spot[1] }; });
     st.alarm = true;
     st.alarmRound = st.round;
     say(st, "ALARM! " + why, "bad");
@@ -474,13 +483,19 @@ var Rules = (function () {
       const d = dist(from, p);
       if (d <= w.range + 0.5 && los(from, p)) list.push({ id: "dog", name: "the dog", need: w.hit, range: Math.round(d) });
     }
+    // the lamp: shoot it out and the yard goes dark
+    if (st.lampOn) {
+      const lp = { x: D.lamp.x, y: D.lamp.y };
+      const d = dist(from, lp);
+      if (d <= w.range + 0.5 && los(from, lp)) list.push({ id: "lamp", name: "the lamp", need: w.hit, range: Math.round(d), lamp: true });
+    }
     return list;
   }
 
   // Everything the man can do now, for the page's buttons
   function actions(st, id) {
     const m = man(st, id);
-    const none = { knife: [], shoot: [], papers: false, charge: false, drag: null, drop: false, can: false };
+    const none = { knife: [], shoot: [], papers: false, charge: false, drag: null, drop: false, can: false, stone: false, overwatch: false };
     if (!m || !m.alive || st.over || st.phase !== "commandos") return none;
     const act = canAct(st, m);
     const atDoor = m.c === D.hqDoor[0] && m.r === D.hqDoor[1];
@@ -494,7 +509,9 @@ var Rules = (function () {
       papers: act && ((atDoor && st.papers.where === "safe") || onPapers),
       charge: act && m.charge && byDish && !st.charge,
       drag: !m.dragging && !m.moved && body ? body.id : null,
-      drop: !!m.dragging
+      drop: !!m.dragging,
+      stone: act,
+      overwatch: act && !!m.weapon
     };
   }
 
@@ -564,6 +581,7 @@ var Rules = (function () {
     const w = D.weapons[m.weapon];
     st.tick++;
     m.acted = true;
+    if (targetId === "lamp") return shootLamp(st, m, w, t);
     const victim = targetId === "dog" ? st.dog : guard(st, targetId);
     const vp = targetId === "dog" ? centre(victim.c, victim.r) : eye(victim);
     m.face = angleTo(centre(m.c, m.r), vp);
@@ -584,6 +602,119 @@ var Rules = (function () {
     if (targetId === "dog") bark(st, m); else alert(st, victim, m.c, m.r, m.name + " shooting at him");
     noise(st, p.x, p.y, w.noise, "a muffled shot");
     return { ok: true, killed: false, roll: die };
+  }
+
+  // Shooting out the lamp: the glass breaks (a small noise there), and guards who can see it go dark turn to look
+  function shootLamp(st, m, w, t) {
+    const die = roll(st);
+    const p = centre(m.c, m.r);
+    const lc = Math.floor(D.lamp.x), lr = Math.floor(D.lamp.y);
+    m.face = angleTo(p, D.lamp);
+    event(st, { type: "shot", weapon: m.weapon, c: m.c, r: m.r, tc: lc, tr: lr });
+    if (die < t.need) {
+      say(st, m.name + " fires at the lamp: " + die + " (needs " + t.need + "). Missed.", "bad");
+      event(st, { type: "miss", c: lc, r: lr, roll: die });
+      noise(st, p.x, p.y, w.noise, "a muffled shot");
+      return { ok: true, killed: false, roll: die };
+    }
+    st.lampOn = false;
+    say(st, m.name + " shoots out the lamp: " + die + ". The yard goes dark.", "good");
+    event(st, { type: "lampout", c: lc, r: lr });
+    noise(st, D.lamp.x, D.lamp.y, D.LAMP_NOISE, "breaking glass");
+    noise(st, p.x, p.y, w.noise, "a muffled shot");
+    // anyone watching the lamp sees it go out
+    living(st).forEach(g => {
+      if (g.tower || g.state !== "calm") return;
+      const e = eye(g), d = dist(e, D.lamp);
+      if (d <= D.MID + 0.5 && los(e, D.lamp) && angDiff(angleTo(e, D.lamp), g.face) <= D.SIGHT_HALF) suspect(st, g, lc, lr, "the lamp go out", true);
+    });
+    return { ok: true, killed: false, roll: die, lamp: true };
+  }
+
+  // Where a man can throw a stone: within range, onto open ground or a roof-free square
+  function stoneCells(st, m) {
+    const cells = [];
+    const from = centre(m.c, m.r);
+    for (let c = 0; c < COLS; c++) {
+      for (let r = 0; r < ROWS; r++) {
+        if (c === m.c && r === m.r) continue;
+        if (sightBlock[key(c, r)]) continue;
+        if (dist(from, centre(c, r)) <= D.STONE_RANGE + 0.5) cells.push([c, r]);
+      }
+    }
+    return cells;
+  }
+
+  // Who would hear a stone land on (c, r)? For the hover preview; changes nothing.
+  function previewStone(st, id, c, r) {
+    const m = man(st, id);
+    if (!canAct(st, m) || !stoneCells(st, m).some(([x, y]) => x === c && y === r)) return null;
+    const p = centre(c, r);
+    const heard = living(st).filter(g => {
+      let reach = D.STONE_NOISE + 0.5;
+      if (!los(p, eye(g))) reach /= 2;
+      return dist(p, eye(g)) <= reach;
+    }).map(g => g.name);
+    return { heard, noise: D.STONE_NOISE };
+  }
+
+  // Throw a stone: it clatters where it lands, and the guards who hear it go to look there
+  function throwStone(st, id, c, r) {
+    const m = man(st, id);
+    if (!canAct(st, m) || !stoneCells(st, m).some(([x, y]) => x === c && y === r)) return false;
+    st.tick++;
+    m.acted = true;
+    m.face = angleTo(centre(m.c, m.r), centre(c, r));
+    say(st, m.name + " throws a stone.", "info");
+    event(st, { type: "stone", c, r, fc: m.c, fr: m.r });
+    const p = centre(c, r);
+    noise(st, p.x, p.y, D.STONE_NOISE, "a stone clatter");
+    checkEnd(st);
+    return true;
+  }
+
+  // Overwatch: he waits, gun up, and fires at the first guard who walks into his range and view in the guards' turn
+  function overwatch(st, id) {
+    const m = man(st, id);
+    if (!actions(st, id).overwatch) return false;
+    m.acted = true;
+    m.overwatch = true;
+    say(st, m.name + " waits on overwatch, his " + D.weapons[m.weapon].name + " ready.", "info");
+    event(st, { type: "overwatch", c: m.c, r: m.r });
+    return true;
+  }
+
+  // Can a man on overwatch see this guard, within his gun's range?
+  function watches(m, g) {
+    const w = D.weapons[m.weapon];
+    const from = centre(m.c, m.r);
+    return dist(from, eye(g)) <= w.range + 0.5 && los(from, eye(g));
+  }
+
+  // A guard has just stepped: anyone on overwatch who couldn't see him before, and can now, fires
+  function overwatchCheck(st, g, before) {
+    for (const m of st.squad) {
+      if (!m.alive || !m.overwatch || g.state === "dead") continue;
+      if (before.has(m.id) || !watches(m, g)) continue;
+      m.overwatch = false;
+      const w = D.weapons[m.weapon];
+      const d = dist(centre(m.c, m.r), eye(g));
+      const need = (w.farFrom && d > w.farFrom + 0.5) ? w.farHit : w.hit;
+      const die = roll(st);
+      const p = centre(m.c, m.r);
+      m.face = angleTo(p, eye(g));
+      event(st, { type: "shot", weapon: m.weapon, c: m.c, r: m.r, tc: g.c, tr: g.r });
+      if (die >= need) {
+        killGuard(st, g);
+        say(st, m.name + " fires from overwatch: " + die + ", " + g.name + " drops.", "good");
+        event(st, { type: "kill", c: g.c, r: g.r });
+      } else {
+        say(st, m.name + " fires from overwatch: " + die + " (needs " + need + "). Missed!", "bad");
+        event(st, { type: "miss", c: g.c, r: g.r, roll: die });
+        alert(st, g, m.c, m.r, m.name + " shooting at him");
+      }
+      noise(st, p.x, p.y, w.noise, "a muffled shot");
+    }
   }
 
   function takePapers(st, id) {
@@ -675,6 +806,8 @@ var Rules = (function () {
     let n = 0;
     for (const [c, r] of cells) {
       if (occupied(st, c, r, g)) break;
+      // who on overwatch can see him before this step
+      const before = new Set(st.squad.filter(m => m.alive && m.overwatch && watches(m, g)).map(m => m.id));
       const pc = g.c, pr = g.r;
       g.face = angleTo(centre(pc, pr), centre(c, r));
       g.c = c;
@@ -686,11 +819,13 @@ var Rules = (function () {
         st.dog.r = pr;
         st.dog.path.push([pc, pr]);
       }
+      overwatchCheck(st, g, before);
+      if (g.state === "dead") break;
       if (st.alarm) continue;
-      const before = g.state;
+      const was = g.state;
       lookAround(st, g);
       dogCheck(st);
-      if (g.state === "alerted" && before !== "alerted") break;
+      if (g.state === "alerted" && was !== "alerted") break;
     }
     return n;
   }
@@ -756,29 +891,64 @@ var Rules = (function () {
     else say(st, g.name + " fires at " + m.name + " and misses.", "warn");
   }
 
-  // Who can this guard shoot at?
-  function inSights(st, g) {
-    const e = eye(g);
-    return st.squad
-      .filter(m => m.alive && dist(e, centre(m.c, m.r)) <= D.ENEMY_RANGE + 0.5 && los(e, centre(m.c, m.r)))
-      .sort((a, b) => dist(e, centre(a.c, a.r)) - dist(e, centre(b.c, b.r)))[0];
+  // Once the alarm is up: who can this guard see now? Each becomes a lead for the hunt
+  function seeAny(st, g) {
+    const seen = st.squad.filter(m => m.alive && canSee(st, g, m.c, m.r, { run: m.pace === "run" }));
+    seen.forEach(m => { st.leads[m.id] = { c: m.c, r: m.r }; });
+    return seen;
   }
 
-  // Once the alarm is up: close in and shoot
+  // The lead nearest this guard: [key, { c, r }], or null
+  function nearestLead(st, g) {
+    const e = eye(g);
+    const all = Object.entries(st.leads).sort((a, b) => dist(e, centre(a[1].c, a[1].r)) - dist(e, centre(b[1].c, b[1].r)));
+    return all[0] || null;
+  }
+
+  // Fire at the nearest man he can see, in rifle range
+  function fireAtSeen(st, g, seen) {
+    const e = eye(g);
+    const target = seen
+      .filter(m => m.alive && dist(e, centre(m.c, m.r)) <= D.ENEMY_RANGE + 0.5)
+      .sort((a, b) => dist(e, centre(a.c, a.r)) - dist(e, centre(b.c, b.r)))[0];
+    if (!target) return;
+    if (!g.tower) g.face = angleTo(e, centre(target.c, target.r));
+    enemyFire(st, g, target);
+  }
+
+  // Once the alarm is up the guards hunt (Steve: they don't just know where you are): shoot anyone they can see;
+  // otherwise go to the nearest place someone was last seen or heard, and search there; with nothing to go on,
+  // walk the round or look about
   function hunt(st, g) {
-    const alive = st.squad.filter(m => m.alive);
-    if (!alive.length) return;
-    let target = inSights(st, g);
-    if (!target && !g.tower) {
-      const e = eye(g);
-      const nearest = alive.slice().sort((a, b) => dist(e, centre(a.c, a.r)) - dist(e, centre(b.c, b.r)))[0];
-      walk(st, g, guardPath(st, g, nearest.c, nearest.r, D.GUARD_HUNT, true));
-      target = inSights(st, g);
+    if (!st.squad.some(m => m.alive)) return;
+    let seen = seeAny(st, g);
+    if (!seen.length && !g.tower) {
+      const lead = nearestLead(st, g);
+      if (lead) {
+        const [k, p] = lead;
+        walk(st, g, guardPath(st, g, p.c, p.r, D.GUARD_HUNT, true));
+        if (g.state === "dead") return;
+        if (Math.max(Math.abs(g.c - p.c), Math.abs(g.r - p.r)) <= 1) {
+          // there: look about; nobody there and the lead goes cold
+          g.face = angleTo(eye(g), centre(p.c, p.r));
+          seen = seeAny(st, g);
+          if (!seen.length) {
+            delete st.leads[k];
+            g.face = (g.face + 180) % 360;
+            seen = seeAny(st, g);
+          }
+        } else {
+          g.face = angleTo(eye(g), centre(p.c, p.r));
+          seen = seeAny(st, g);
+        }
+      } else {
+        if (g.route && g.route.length > 1) patrol(st, g);
+        else g.face = (g.face + 90) % 360;
+        if (g.state === "dead") return;
+        seen = seeAny(st, g);
+      }
     }
-    if (target) {
-      if (!g.tower) g.face = angleTo(eye(g), centre(target.c, target.r));
-      enemyFire(st, g, target);
-    }
+    if (seen.length) fireAtSeen(st, g, seen);
   }
 
   function guardAct(st, g) {
@@ -787,9 +957,8 @@ var Rules = (function () {
 
     // an alerted guard fires his rifle: that's the alarm
     if (g.state === "alerted") {
-      const target = inSights(st, g);
       raiseAlarm(st, g.name + " fires his rifle. The whole camp is awake.");
-      if (target) enemyFire(st, g, target);
+      fireAtSeen(st, g, seeAny(st, g));
       return;
     }
     if (g.tower) return;
@@ -807,10 +976,9 @@ var Rules = (function () {
     if (!tg || tg.state === "dead") return;
     const L = D.searchlight;
     if (st.alarm) {
-      // the light hunts for the nearest man
-      const near = st.squad.filter(m => m.alive).sort((a, b) => dist(L, centre(a.c, a.r)) - dist(L, centre(b.c, b.r)))[0];
-      if (near) st.beam = angleTo(L, centre(near.c, near.r));
-      return;
+      // the light swings to the nearest place someone was last seen or heard
+      const near = Object.values(st.leads).sort((a, b) => dist(L, centre(a.c, a.r)) - dist(L, centre(b.c, b.r)))[0];
+      if (near) { st.beam = angleTo(L, centre(near.c, near.r)); seeAny(st, tg); return; }
     }
     let b = st.beam + L.step * st.beamDir;
     if (b >= L.to) { b = L.to; st.beamDir = -1; }
@@ -861,6 +1029,7 @@ var Rules = (function () {
     st.squad.forEach(m => {
       m.moved = false;
       m.acted = false;
+      m.overwatch = false;
       if (m.dragging) m.pace = "crawl";
     });
     say(st, "Round " + st.round + ".", "round");
@@ -907,6 +1076,7 @@ var Rules = (function () {
   return {
     D, key, newGame, reachable, pathFrom, previewMove, setPace, moveCommando, actions,
     knife, shoot, takePapers, setCharge, drag, drop, endTurn,
+    throwStone, stoneCells, previewStone, overwatch,
     canSee, inBeam, inLamp, isLit, blocksSight, blocksMove, isOutside, eye, alertLevel,
     angleTo, centre,
     _test: { alert, lookAround, bodiesCheck, noise, guard, man }

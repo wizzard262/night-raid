@@ -51,3 +51,13 @@ Each of Steve's prompts about the game, in short, and what was done.
 - After a man walks somewhere his menu opens again if there's something he can do there. Clicking him again, an empty square, Esc, or turning the camera closes it
 - The hover tip (who would see, hear or smell you) sits at the foot of the board
 - Rules unchanged: 23 rule tests pass; screenshots 04 from a visible browser
+
+## 8. More stealth (v4)
+
+- Steve: I've got no time to look; what else might we do for stealth? He picked all four ideas offered
+- **Throw a stone** (any man, his action): up to 6 squares, not onto a roof. It clatters (noise 3) where it lands; guards who hear it turn and go to look. Hovering shows who would hear it
+- **Shoot out the lamp** (Welrod or De Lisle, the lamp is on the target list): the yard goes dark, so nobody there is lit any more. The glass breaking is heard 2 squares off, and calm guards who can see the lamp turn suspicious
+- **Overwatch** (a man with a gun, his action): in the guards' turn he fires at the first guard who steps into his gun's range and view (one shot); a miss alerts that guard. It ends when your next turn starts
+- **Guards hunt, not know**: once the alarm is up, guards shoot only men they can see; otherwise they go to the nearest place someone was last seen or heard (`st.leads`: what alerted guards saw, the dog's barks, noises), search it, and drop it if nobody's there; with no leads they walk their rounds or look about. The searchlight swings to the nearest lead
+- Tests: 28 rule tests pass (5 new), the random games now throw stones and use overwatch too; screenshots 05 from a visible browser
+- Assumptions: the numbers (stone range 6, noise 3, the lamp shot needing the gun's usual roll) are first guesses
