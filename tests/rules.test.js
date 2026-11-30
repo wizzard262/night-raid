@@ -624,6 +624,34 @@ test("a stone's event says where it was thrown from and where it lands, then its
   assert.ok(st.events.slice(i + 1).some(x => x.type === "noise"), "the noise ring comes after the throw, so it waits for the landing");
 });
 
+test("the guards' turn keeps a step for each guard who moves, for the page to show one at a time", () => {
+  const st = game();
+  Rules.endTurn(st, { steps: true });
+  assert.ok(st.steps.length >= 3, "the patrolling sentries all walk");
+  // each step is one guard, in order, with the events so far
+  let last = 0;
+  st.steps.forEach(s => {
+    assert.ok(s.events >= last, "events only add up");
+    last = s.events;
+    assert.ok(s.events <= st.events.length);
+  });
+  // in a guard's own step he is where he ends up; the guards after him haven't moved yet
+  const first = st.steps[0];
+  const him = first.snap.guards.find(g => g.id === first.guard);
+  const endHim = st.guards.find(g => g.id === first.guard);
+  assert.deepStrictEqual([him.c, him.r], [endHim.c, endHim.r]);
+  const later = st.steps[st.steps.length - 1].guard;
+  const laterAtFirst = first.snap.guards.find(g => g.id === later);
+  const laterStart = game().guards.find(g => g.id === later);
+  assert.deepStrictEqual([laterAtFirst.c, laterAtFirst.r], [laterStart.c, laterStart.r], "a later guard hasn't moved yet in the first step");
+});
+
+test("without asking for steps, the guards' turn keeps none", () => {
+  const st = game();
+  Rules.endTurn(st);
+  assert.strictEqual(st.steps.length, 0);
+});
+
 // ---- run ----
 const only = process.argv[2] || "";
 let pass = 0, fail = 0;

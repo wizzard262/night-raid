@@ -14,7 +14,7 @@
   - `js/sound.js`: every sound made in code with Web Audio (no sound files)
   - `js/main.js`: the bottom bars, the menu on a man, clicks, keys and the turn flow
 - Decisions (Steve, 2026-11-30):
-  - Turn order: all the commandos go, then all the guards
+  - Turn order: all the commandos go, then all the guards; on screen the guards go one at a time (Steve, v14: `st.steps` from `Rules.endTurn(st, { steps: true })`, played by `playGuardSteps` in main.js)
   - Layout, like Hedgerow: the board fills the screen, the bars along the bottom, every order on a menu for the man you click (`renderMenu` in main.js). Since v12 (Steve, 2026-11-30) the menu sits in the board's top left corner, out of the way, with a thin pointed wedge from it to the man (`placeMenu`, `drawPointer`; the shape is `js/pointer.js`, tested by `tests/pointer.test.js`)
   - View: Hedgerow's tilted 3D camera (53°); hut roofs fade when someone is behind them; **T** or the Top-down button looks straight down
   - Looks (picked from `tools/looks.html`): figures C, painted miniatures at true scale (German M35 helmet, jackboots, pouches, Kar98k; commando Denison smock, cap comforter, blackened face, webbing, silenced Sten); bases 2, flocked round with a rim in the side's colour; scenery B, a wargames table (flocked mat with dirt paths and tufts, wooden barrack huts, wooden posts with sagging barbed wire, layered pines, wooden crates)

@@ -12,6 +12,14 @@ const { chromium } = require(path.join(__dirname, "..", "..", "harrier-carrier-p
   page.on("pageerror", e => errors.push(e.message));
   page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
   const file = "file:///" + path.join(__dirname, "..", "index.html").replace(/\\/g, "/");
+  // the guards move one at a time, so wait until it's the commandos' move again
+  const guardsDone = async () => {
+    for (let i = 0; i < 60; i++) {
+      if (/commandos/i.test(await page.textContent("#phase"))) break;
+      await page.waitForTimeout(500);
+    }
+    await page.waitForTimeout(600);
+  };
   const shot = async name => page.screenshot({ path: path.join(__dirname, "..", "screenshots", name + ".png") });
 
   await page.goto(file);
@@ -33,13 +41,13 @@ const { chromium } = require(path.join(__dirname, "..", "..", "harrier-carrier-p
 
   // the guards' turn
   await page.evaluate(() => Game.endTurn());
-  await page.waitForTimeout(4000);
+  await guardsDone();
   await shot(num + "-after-guards");
 
   // a few more rounds of doing nothing, to see the patrols
   for (let i = 0; i < 2; i++) {
     await page.evaluate(() => Game.endTurn());
-    await page.waitForTimeout(3500);
+    await guardsDone();
   }
   await page.keyboard.press("t");
   await page.waitForTimeout(1500);

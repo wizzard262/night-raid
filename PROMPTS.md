@@ -127,3 +127,11 @@ Each of Steve's prompts about the game, in short, and what was done.
 - **Anyone killed** (knife, shot, dog, commando) now topples over and lands with a thud before his body shows, instead of just swapping for a body
 - Assumed: the guard who hears the stone still turns his head as it's thrown (his turn to look comes from the rules at once)
 - Tests: 51 rule tests pass (3 new: the knife and stone events say where they came from); screenshots 14 (14-stone-and-knife shows the stone in the air, landing, and a guard falling)
+
+## 18. The guards move one at a time (v14)
+
+- Steve: make the guards move one at a time, so we can see what they do better
+- The rules still work out the whole guards' turn at once, but now keep the game after each guard's go (`st.steps`, from `Rules.endTurn(st, { steps: true })`). The page shows them in order: one guard walks, his shouts, shots and rolls play, a short pause, then the next. The dog goes with his handler. The searchlight and men from the barracks come last
+- Assumed: a guard who neither walks nor sets anything off doesn't get a pause of his own (he turns along with the next guard), so the turn doesn't drag
+- `tools/shot.js` now waits for the guards to finish instead of a fixed time
+- Tests: 53 rule tests pass (2 new); screenshots 15 (15-guards-one-at-a-time: six moments of one guards' turn)

@@ -1153,19 +1153,37 @@ var Rules = (function () {
       });
   }
 
-  function endTurn(st) {
+  // A copy of the game as it stands, for the page to show one guard's go at a time
+  function snapshot(st) {
+    return JSON.parse(JSON.stringify(Object.assign({}, st, { rand: null, events: [], log: [], steps: [] })));
+  }
+
+  // The guards' turn. With opts.steps, it also keeps st.steps: the game after each guard who did something,
+  // and how many events had happened by then, so the page can show them one at a time
+  function endTurn(st, opts) {
     if (st.over || st.phase !== "commandos") return false;
+    const keepSteps = !!(opts && opts.steps);
+    st.steps = [];
     st.phase = "guards";
     st.dog.path = [];
+    let dogMoved = false;
     // each guard in turn (men from the barracks join next turn)
     st.guards.slice().forEach(g => {
       if (g.state === "dead") return;
       st.tick++;
       const seq = g.moveSeq;
+      const eventsBefore = st.events.length;
       guardAct(st, g);
       if (g.path.length) g.moveSeq = seq + 1;
+      // the dog trots along with his handler, in the handler's go
+      if (st.dog.path.length && !dogMoved) {
+        st.dog.moveSeq++;
+        dogMoved = true;
+      }
+      // a guard who walked or set something off gets a go of his own on screen
+      const didSomething = g.path.length > 0 || st.events.length > eventsBefore;
+      if (keepSteps && didSomething) st.steps.push({ guard: g.id, events: st.events.length, snap: snapshot(st) });
     });
-    if (st.dog.path.length) st.dog.moveSeq++;
     st.tick++;
     sweep(st);
     if (!st.alarm) bodiesCheck(st);
@@ -1234,7 +1252,7 @@ var Rules = (function () {
   return {
     D, key, newGame, reachable, pathFrom, previewMove, setPace, moveCommando, actions,
     knife, shoot, takePapers, setCharge, drag, drop, endTurn,
-    throwStone, stoneCells, previewStone, overwatch, dawnLight, clock, freeze, freezeNeed, binoculars, forecast, chance, hearers, moveNeed,
+    snapshot, throwStone, stoneCells, previewStone, overwatch, dawnLight, clock, freeze, freezeNeed, binoculars, forecast, chance, hearers, moveNeed,
     canSee, inBeam, inLamp, isLit, blocksSight, blocksMove, isOutside, eye, alertLevel,
     angleTo, centre,
     _test: { alert, lookAround, bodiesCheck, noise, guard, man }

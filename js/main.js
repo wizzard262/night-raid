@@ -1,7 +1,7 @@
 // Night Raid: start-up, the bottom bar, the menu on a man, clicks, keys and the turn flow.
 // Layout (Steve, 2026-11-30, like Hedgerow): the board fills the screen, the bars are along the bottom,
 // and every order is on a menu in the top left corner, with a thin pointer to the man you click.
-const VERSION = 13;
+const VERSION = 14;
 
 var Game = (function () {
   const D = DATA;
@@ -17,6 +17,7 @@ var Game = (function () {
   const POINTER_TIP_GAP = 14;     // the point stops this many pixels short of him
   const POINTER_HALF_WIDTH = 4;   // half the pointer's width where it leaves the menu, in pixels
   const KNIFE_REACH_MS = 250;     // a knife man reaches his target this long after he lunges
+  const STEP_PAUSE_MS = 300;      // the pause after each guard's go, before the next guard moves
   let hoverCell = null;   // the square under the mouse
   let evDone = 0;         // how many of st.events have been shown
   let busy = false;       // true while the guards' turn plays out
@@ -31,6 +32,7 @@ var Game = (function () {
     mode = null;
     hoverCell = null;
     evDone = st.events.length;
+    eventLimit = Infinity;
     busy = false;
     closeMenu();
     $("endScreen").hidden = true;
@@ -78,7 +80,7 @@ var Game = (function () {
   function pumpEvents() {
     if (!st || Board.moving()) return;
     // one at a time while something is still happening on the board (a stone in the air, a knife man lunging)
-    while (evDone < st.events.length) {
+    while (evDone < Math.min(eventLimit, st.events.length)) {
       if (performance.now() < holdUntil) return;
       playEvent(st.events[evDone++]);
     }
@@ -97,6 +99,8 @@ var Game = (function () {
 
   // Wait before the next event until this one has been seen (a stone landing, a knife man reaching his man)
   let holdUntil = 0;
+  // In the guards' turn, only the events up to the guard being shown
+  let eventLimit = Infinity;
   function holdFor(seconds) {
     holdUntil = performance.now() + seconds * 1000;
   }
@@ -557,23 +561,53 @@ var Game = (function () {
     banner("The guards move");
     refresh();
     setTimeout(() => {
-      Rules.endTurn(st);
-      afterChange();
-      waitUntilStill(() => {
-        busy = false;
-        if (!st.over) {
-          banner("Round " + st.round + ": your move", false);
-          if (!man(selected).alive) { const next = st.squad.find(x => x.alive); if (next) selected = next.id; }
-        }
-        refresh();
-      });
+      // the rules work out the whole turn, keeping the game after each guard's go
+      Rules.endTurn(st, { steps: true });
+      const steps = st.steps;
+      st.steps = [];
+      // then the board shows the guards one at a time
+      playGuardSteps(steps, 0, guardsDone);
     }, 600);
   }
 
+  // Show one guard's go: the board as he left it, and what he set off; then the next guard
+  function playGuardSteps(steps, i, done) {
+    // all shown: the board as the turn ends (the searchlight, men from the barracks)
+    if (i >= steps.length) {
+      eventLimit = Infinity;
+      afterChange();
+      waitUntilStill(done);
+      return;
+    }
+    // this guard's go
+    const step = steps[i];
+    eventLimit = step.events;
+    Board.sync(step.snap);
+    refresh();
+    // once he has stopped and his events have played, the next guard
+    waitUntilStill(() => playGuardSteps(steps, i + 1, done));
+  }
+
+  // The guards have all moved: your turn again
+  function guardsDone() {
+    busy = false;
+    if (!st.over) {
+      banner("Round " + st.round + ": your move", false);
+      // the selected man was killed: pick the next one alive
+      if (!man(selected).alive) {
+        const next = st.squad.find(x => x.alive);
+        if (next) selected = next.id;
+      }
+    }
+    refresh();
+  }
+
+  // Wait until nobody is walking and the events so far have played, then a short pause
   function waitUntilStill(done) {
     const check = () => {
-      if (Board.moving() || evDone < st.events.length) { setTimeout(check, 120); return; }
-      setTimeout(done, 350);
+      const eventsDue = Math.min(eventLimit, st.events.length);
+      if (Board.moving() || evDone < eventsDue || performance.now() < holdUntil) { setTimeout(check, 120); return; }
+      setTimeout(done, STEP_PAUSE_MS);
     };
     setTimeout(check, 120);
   }
