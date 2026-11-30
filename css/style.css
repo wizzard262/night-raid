@@ -169,6 +169,21 @@ h1 { font-family: var(--f-type); font-weight: 400; font-size: 1.9rem; letter-spa
 .pointer path { fill: var(--tommy); fill-opacity: .9; stroke: var(--night); stroke-width: 1; stroke-opacity: .6; stroke-linejoin: round; }
 .pointer path.aim { fill: var(--red); }
 
+/* ---- the info card (v21): a picture of the man or guard pointed at, and all about him ---- */
+.info { position: absolute; right: 10px; top: 10px; z-index: 5; width: 290px; pointer-events: none;
+  display: grid; grid-template-columns: 86px 1fr; gap: 10px; padding: 8px 10px 8px 8px; border-radius: 6px;
+  background: rgba(21,26,23,.95); border: 1px solid var(--line); border-left: 4px solid #3f8fe8; box-shadow: 0 6px 20px rgba(0,0,0,.5); }
+.info.de { border-left-color: #e0442e; }
+.info img { width: 86px; height: 108px; object-fit: cover; border-radius: 4px; background: radial-gradient(circle at 50% 35%, #2c3a30, #121813); }
+.info .itext { display: grid; gap: 3px; align-content: start; font-size: .8rem; }
+.info .iname { font-family: var(--f-head); font-weight: 700; font-size: 1.1rem; line-height: 1.1; }
+.info .irole { color: var(--muted); }
+.info .irow b { font-family: var(--f-head); font-weight: 600; letter-spacing: .02em; }
+.info .istate { font-family: var(--f-head); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; font-size: .78rem; }
+.info .istate.calm { color: var(--tommy); }
+.info .istate.suspicious { color: var(--amber); }
+.info .istate.alerted, .info .istate.hunting, .info .istate.dead { color: var(--red); }
+
 /* ---- picking a target: a bubble beside each one, with the odds, pointing at him ---- */
 .bubbles { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
 .bubble { all: unset; position: absolute; pointer-events: auto; cursor: pointer; box-sizing: border-box; width: 190px;

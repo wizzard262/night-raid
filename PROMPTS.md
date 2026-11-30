@@ -190,3 +190,13 @@ Each of Steve's prompts about the game, in short, and what was done.
 - The thin green pointer now runs from the orders in the left column across to the man; the target bubbles still sit on the board beside each target
 - On a narrow screen the board comes first and the column goes below it
 - Tests: 60 rule tests and 9 pointer tests pass; screenshots 21
+
+## 25. A picture and details of whoever you point at (v21)
+
+- Steve: show an image of each figure when highlighted, with their details, both for guards and commandos, detailing their status, weapon etc.
+- A card in the board's top right corner shows whoever the mouse is on (a man or guard on the board, or a man's chip in the squad list); with the mouse on nobody, it shows the selected man
+- On the card: a picture of the figure (drawn from the same 3D model, in his pose: lying flat, crouching or running; a guard with his rifle slung or up), his name and role, and:
+  - **Commando**: ready / moved / acted, lying flat or crouching, frozen, on overwatch, dragging a body, carrying the papers, outside the wire; his silenced weapon with its range, kill chance and how far it's heard; his knife odds from behind and in front; binoculars; the charge
+  - **Guard**: calm / suspicious / alerted / hunting in his alert colour, and what that means (on his rounds, going to look and when he'll give up, about to fire, shooting on sight); his rifle; the dog or the searchlight; how far he sees and which way he faces; his chance to spot a moving man
+- Target bubbles keep clear of the card
+- Tests: 60 rule tests and 9 pointer tests pass; screenshots 22 (22-info-cards: Doyle and Sentry 1)

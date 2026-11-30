@@ -1072,6 +1072,8 @@ var Board = (function () {
   const FALL_TIME = 0.55;   // seconds to fall flat
   const LUNGE_TIME = 0.6;   // seconds for a knife man to dart in and back
   const SPEECH_TIME = 1.6;  // seconds a guard's speech bubble stays before it fades
+  const PORTRAIT_W = 160;   // a portrait's size, in pixels
+  const PORTRAIT_H = 200;
   const TRACER_SPEED = 22;  // squares a second a tracer flies (slow enough to see)
   const TRACER_MIN_TIME = 0.15; // even a shot at a man beside you takes this long, so you see it
   const TRACER_LENGTH = 0.55;   // how long the glowing rod is
@@ -1164,6 +1166,38 @@ var Board = (function () {
 
   let sharedBeamMat, dropped;
 
+  // =====================================================================
+  // Portraits (Steve, v21): a picture of a figure for the info card, drawn once a kind and kept
+  // =====================================================================
+  const portraits = {};
+  let portraitKit = null;
+  function portrait(side, pose) {
+    const k = side + ":" + pose;
+    if (portraits[k]) return portraits[k];
+    // a small renderer of its own, with a little studio: a soft light all round and a key light from the front left
+    if (!portraitKit) {
+      const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+      r.setSize(PORTRAIT_W, PORTRAIT_H, false);
+      const sc = new THREE.Scene();
+      sc.add(new THREE.HemisphereLight(0xdfe6ee, 0x2a2419, 0.9));
+      const key = new THREE.DirectionalLight(0xffffff, 0.9);
+      key.position.set(-1, 2, 2);
+      sc.add(key);
+      const cam = new THREE.PerspectiveCamera(26, PORTRAIT_W / PORTRAIT_H, 0.1, 20);
+      cam.position.set(0.55, 0.75, 2.1);
+      cam.lookAt(0, 0.42, 0);
+      portraitKit = { r, sc, cam };
+    }
+    // the figure on its base, turned three-quarters to the camera
+    const fig = Models.figure(side, pose);
+    fig.rotation.y = 0.5;
+    portraitKit.sc.add(fig);
+    portraitKit.r.render(portraitKit.sc, portraitKit.cam);
+    portraits[k] = portraitKit.r.domElement.toDataURL("image/png");
+    portraitKit.sc.remove(fig);
+    return portraits[k];
+  }
+
   function init(el) {
     stage = el;
     renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -1221,7 +1255,7 @@ var Board = (function () {
   }
 
   return {
-    init, sync, setOverlay, flash, ripple, setView, isTop, moving, resize, hidePapersLabel, screenPos, throwStone, lunge, speak, muzzle,
+    init, sync, setOverlay, flash, ripple, setView, isTop, moving, resize, hidePapersLabel, screenPos, throwStone, lunge, speak, muzzle, portrait,
     onThud: fn => { handlers.thud = fn; },
     onTurn: fn => { handlers.turn = fn; },
     onClick: fn => { handlers.click = fn; },
