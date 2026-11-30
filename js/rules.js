@@ -486,6 +486,61 @@ var Rules = (function () {
     return true;
   }
 
+  // =====================================================================
+  // Pace by square (Steve, 2026-11-30, v19): no pace to pick first; every square he can reach is shown in the
+  // colour of the quietest pace that gets him there (crawl, then sneak, then run), and clicking it goes at that pace
+  // =====================================================================
+  const PACE_ORDER = ["crawl", "sneak", "run"];
+
+  // Do something with the man at a pace for a moment, then put his pace back
+  function withPace(m, pace, fn) {
+    const was = m.pace;
+    m.pace = pace;
+    try { return fn(); } finally { m.pace = was; }
+  }
+
+  // Every square he can reach this turn, each with the quietest pace that gets there: key "c,r" -> { c, r, pace }
+  function reachByPace(st, m) {
+    const out = new Map();
+    if (!canMove(st, m)) return out;
+    // dragging a body: crawl only
+    const paces = m.dragging ? ["crawl"] : PACE_ORDER;
+    paces.forEach(pace => {
+      const reach = withPace(m, pace, () => reachable(st, m));
+      reach.forEach((node, k) => {
+        if (node.d === 0 || out.has(k)) return;
+        out.set(k, { c: node.c, r: node.r, pace });
+      });
+    });
+    return out;
+  }
+
+  // The quietest pace that gets him to (c, r) this turn, or null
+  function paceFor(st, id, c, r) {
+    const m = man(st, id);
+    const spot = reachByPace(st, m).get(key(c, r));
+    return spot ? spot.pace : null;
+  }
+
+  // What would happen walking to (c, r) at the pace that square is shown in; changes nothing
+  function previewAt(st, id, c, r) {
+    const pace = paceFor(st, id, c, r);
+    if (!pace) return null;
+    const m = man(st, id);
+    const p = withPace(m, pace, () => previewMove(st, id, c, r));
+    if (p) p.pace = pace;
+    return p;
+  }
+
+  // Walk to (c, r) at the pace that square is shown in
+  function moveAt(st, id, c, r) {
+    const pace = paceFor(st, id, c, r);
+    if (!pace) return { ok: false };
+    const m = man(st, id);
+    m.pace = pace;
+    return moveCommando(st, id, c, r);
+  }
+
   // After each square walked: noise, then who sees or smells him
   function afterStep(st, m) {
     const pace = paceOf(m);
@@ -817,6 +872,8 @@ var Rules = (function () {
     if (!actions(st, id).freeze) return false;
     m.frozen = true;
     m.frozenRolls = {};
+    // he drops flat and keeps still (lying flat makes him harder to spot)
+    if (!m.dragging) m.pace = "crawl";
     m.moved = true;
     m.acted = true;
     say(st, m.name + " freezes where he is.", "info");
@@ -1299,6 +1356,7 @@ var Rules = (function () {
   return {
     D, key, newGame, reachable, pathFrom, previewMove, setPace, moveCommando, actions,
     knife, shoot, takePapers, setCharge, drag, drop, endTurn,
+    reachByPace, paceFor, previewAt, moveAt,
     snapshot, throwStone, stoneCells, previewStone, overwatch, dawnLight, clock, freeze, freezeNeed, binoculars, forecast, chance, hearers, moveNeed,
     canSee, inBeam, inLamp, isLit, blocksSight, blocksMove, isOutside, eye, alertLevel,
     angleTo, centre,

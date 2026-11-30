@@ -172,3 +172,12 @@ Each of Steve's prompts about the game, in short, and what was done.
   - **Shot** and **knife**: the tracer or the lunge first; then the target falls and anyone who heard it reacts
 - While an order plays out the other orders wait (the tip says "Watch the guards…"); the man's menu comes back afterwards if it was open
 - Tests: 57 rule tests pass (4 new); 9 pointer tests pass; screenshots 19 (19-guard-reacts-mid-walk: Sentry 1 stays calm until Ashby reaches him, then "Huh?")
+
+## 23. Coloured squares instead of picking a pace (v19)
+
+- Steve: instead of offering crawl, sneak and run, highlight three different coloured movement squares on the map; as we mouse over any, it tells us which it is and its chances of alarm etc., the same info
+- No more Crawl / Sneak / Run buttons (or the C, S, R keys). Pick a man and every square he can reach lights up in the colour of the quietest pace that gets him there: **green** crawl (up to 2, silent), **yellow** sneak (up to 4, heard 1 away), **orange** run (up to 8, heard 3 away, seen further). A lit square shows a little brighter
+- Hovering a square tells you the pace and the same odds as before (who would see him and the chance to spot him, who would hear him, the dog, lit squares); clicking it goes at that pace (`reachByPace`, `previewAt`, `moveAt` in rules.js)
+- Dragging a body: green squares only
+- Assumed: **Freeze** now always drops him flat (it used to depend on the pace you'd picked), so it gets the lying-flat chance
+- Tests: 60 rule tests pass (3 new, 2 freeze tests updated); 9 pointer tests pass; screenshots 20

@@ -6,6 +6,9 @@ var Board = (function () {
   const wx = c => c - COLS / 2 + 0.5;
   const wz = r => r - ROWS / 2 + 0.5;
 
+  // the squares a man can reach, by pace
+  const PACE_COL = { crawl: 0x8fc76f, sneak: 0xe6d15a, run: 0xec8a3a };
+
   const COL = {
     ground: 0x1a231c, yard: 0x222b23, hutWall: 0x3b423c, roof: 0x4a3f36, crate: 0x4a3e2a,
     tommy: 0x8fc76f, jerry: 0x8d949b, helmet: 0x4f5650, amber: 0xe9b13c, red: 0xe15c44,
@@ -866,10 +869,17 @@ var Board = (function () {
     const o = overlayOpts;
     if (o.reach) {
       const tileGeo = new THREE.PlaneGeometry(0.86, 0.86);
-      const tileMat = new THREE.MeshBasicMaterial({ color: COL.tommy, transparent: true, opacity: 0.18, depthWrite: false });
-      const litMat = new THREE.MeshBasicMaterial({ color: COL.amber, transparent: true, opacity: 0.2, depthWrite: false });
+      // one colour a pace (Steve, v19): green crawl, yellow sneak, orange run; a lit square a little brighter
+      const paceMats = {};
+      Object.keys(PACE_COL).forEach(p => {
+        paceMats[p] = {
+          dark: new THREE.MeshBasicMaterial({ color: PACE_COL[p], transparent: true, opacity: 0.22, depthWrite: false }),
+          lit: new THREE.MeshBasicMaterial({ color: PACE_COL[p], transparent: true, opacity: 0.4, depthWrite: false })
+        };
+      });
       o.reach.forEach(t => {
-        const m = new THREE.Mesh(tileGeo, t.lit ? litMat : tileMat);
+        const mats = paceMats[t.pace || "crawl"];
+        const m = new THREE.Mesh(tileGeo, t.lit ? mats.lit : mats.dark);
         m.rotation.x = -Math.PI / 2;
         m.position.set(wx(t.c), 0.045, wz(t.r));
         overlay.add(m);

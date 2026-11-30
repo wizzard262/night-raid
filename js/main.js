@@ -1,7 +1,7 @@
 // Night Raid: start-up, the bottom bar, the menu on a man, clicks, keys and the turn flow.
 // Layout (Steve, 2026-11-30, like Hedgerow): the board fills the screen, the bars are along the bottom,
 // and every order is on a menu in the top left corner, with a thin pointer to the man you click.
-const VERSION = 18;
+const VERSION = 19;
 
 var Game = (function () {
   const D = DATA;
@@ -115,7 +115,7 @@ var Game = (function () {
       setTimeout(showEnd, st.over.win ? 1800 : 1200);
     }
     // a man who has just walked somewhere: his menu again, if there's something he can do there
-    if (reopenAfterMove && !st.over) {
+    if (reopenAfterMove && !st.over && !busy) {
       reopenAfterMove = false;
       const a = Rules.actions(st, selected);
       if (a.knife.length || a.shoot.length || a.papers || a.charge || a.drag) openMenu();
@@ -304,15 +304,10 @@ var Game = (function () {
       parts.push(`<div class="mnote">${what} ${how}. The odds are in each bubble.</div>`);
       parts.push('<button type="button" data-act="cancel"><b>Cancel</b><span>Esc</span></button>');
     } else {
-      // pace: before he moves
+      // moving: the coloured squares on the board say how (no pace to pick first)
       if (!m.moved) {
-        parts.push('<div class="mrow">' + Object.keys(D.paces).map(k => {
-          const p = D.paces[k];
-          const on = (m.dragging ? "crawl" : m.pace) === k;
-          const off = m.dragging && k !== "crawl";
-          return `<button type="button" class="pace${on ? " on" : ""}" data-pace="${k}" ${off ? "disabled" : ""}><b>${p.label} ${p.sq}</b><span>${p.noise ? "noise " + p.noise : "silent"}</span></button>`;
-        }).join("") + "</div>");
-        parts.push('<div class="mnote">Then click a green square to go there</div>');
+        const how = m.dragging ? "green squares only while he drags the body" : "green crawl, yellow sneak, orange run";
+        parts.push(`<div class="mnote">To move, click a coloured square: ${how}. Hover one for the odds.</div>`);
       }
       // actions he can take here
       const acts = [];
@@ -321,7 +316,8 @@ var Game = (function () {
       if (a.binoculars) acts.push(["binoculars", "🔭 Binoculars", "see where the guards within " + D.BINOCULAR_RANGE + " squares will go next"]);
       if (a.freeze) {
         // a guard 3 or more squares off: the base chance; closer is worse, right beside him is certain
-        let need = D.FREEZE_SPOT + (m.pace === "crawl" ? 1 : 0) - (Rules.isLit(st, m.c, m.r) ? 1 : 0);
+        // he drops flat to freeze, so it's always the lying-flat chance
+        let need = D.FREEZE_SPOT + 1 - (Rules.isLit(st, m.c, m.r) ? 1 : 0);
         need = Math.max(2, Math.min(6, need));
         acts.push(["freeze", "✋ Freeze", `his whole turn. A guard who looks his way: ${Rules.chance(need)}% to spot him, ${Rules.chance(Math.max(2, need - 2))}% within 2 squares or right beside him`]);
       }
@@ -340,7 +336,6 @@ var Game = (function () {
       }
     }
     menu.innerHTML = parts.join("");
-    menu.querySelectorAll("[data-pace]").forEach(b => b.addEventListener("click", ev => { ev.stopPropagation(); setPace(b.dataset.pace); }));
     menu.querySelectorAll("[data-act]").forEach(b => b.addEventListener("click", ev => { ev.stopPropagation(); act(b.dataset.act); }));
     menu.querySelectorAll("[data-t]").forEach(b => b.addEventListener("click", ev => { ev.stopPropagation(); strike(b.dataset.t); }));
     menu.hidden = false;
@@ -574,15 +569,17 @@ var Game = (function () {
     // where he can walk, and the hovered path
     const canMove = m && m.alive && !m.moved && !busy && !st.over;
     if (canMove) {
-      const reach = Rules.reachable(st, m);
-      opts.reach = [...reach.values()].filter(n => n.d > 0).map(n => ({ c: n.c, r: n.r, lit: Rules.isLit(st, n.c, n.r) }));
-      const p = hoverCell ? Rules.previewMove(st, m.id, hoverCell.c, hoverCell.r) : null;
+      // every square he can reach, coloured by the quietest pace that gets him there
+      const reach = Rules.reachByPace(st, m);
+      opts.reach = [...reach.values()].map(n => ({ c: n.c, r: n.r, pace: n.pace, lit: Rules.isLit(st, n.c, n.r) }));
+      const p = hoverCell ? Rules.previewAt(st, m.id, hoverCell.c, hoverCell.r) : null;
       if (p) {
         opts.path = [[m.c, m.r]].concat(p.path);
         opts.noise = p.noise;
         opts.danger = p.seen.length > 0 || p.smelled;
-        const pace = D.paces[m.dragging ? "crawl" : m.pace];
-        const bits = [`<b>${m.name}: ${pace.label.toLowerCase()} ${p.steps} square${p.steps === 1 ? "" : "s"}.</b>`];
+        const pace = D.paces[p.pace];
+        const sound = pace.noise ? `heard ${pace.noise} square${pace.noise === 1 ? "" : "s"} away` : "silent";
+        const bits = [`<b>${m.name}: ${pace.label.toLowerCase()} ${p.steps} square${p.steps === 1 ? "" : "s"}</b> (${sound}).`];
         if (p.seen.length) bits.push(`<span class="bad">In view of ${p.seen.map(n => n + " (" + p.spotChance[n] + "% he spots you)").join(", ")}.</span>`);
         if (p.smelled) bits.push('<span class="bad">100%: the dog will smell you.</span>');
         if (p.heard.length) bits.push(`<span class="warn">100% heard by ${p.heard.join(", ")}: he'll turn round to look, and may spot you (83% close up).</span>`);
@@ -591,7 +588,7 @@ var Game = (function () {
         if (!p.seen.length && !p.heard.length && !p.smelled) bits.push('<span class="good">Nobody should notice.</span>');
         tip(bits.join(" "), opts.danger ? "bad" : (p.heard.length ? "warn" : ""));
       } else {
-        tip(`<b>${m.name}</b>: hover over a green square to see who would see or hear him, then click to go. Click a man for his orders.` +
+        tip(`<b>${m.name}</b>: <span class="good">green</span> crawl (silent), <span class="pace-sneak">yellow</span> sneak (heard 1 away), <span class="pace-run">orange</span> run (heard 3 away, seen further). Hover a square for the odds, click to go.` +
           (opts.ghosts.length ? ' <span class="good">Blue ghosts: where the guards will go next, if your men stay put.</span>' : ""));
       }
     } else if (m && m.alive && !st.over) {
@@ -690,9 +687,9 @@ var Game = (function () {
       return;
     }
     // otherwise walk there
-    if (Rules.previewMove(st, selected, cell.c, cell.r)) {
+    if (Rules.previewAt(st, selected, cell.c, cell.r)) {
       closeMenu();
-      Rules.moveCommando(st, selected, cell.c, cell.r);
+      Rules.moveAt(st, selected, cell.c, cell.r);
       hoverCell = null;
       reopenAfterMove = true;
       afterChange();
@@ -778,9 +775,6 @@ var Game = (function () {
       if (k === "t") { setTopView(!Board.isTop()); return; }
       if (k === "escape") { if (mode) { mode = null; refresh(); } else closeMenu(); return; }
       if (["1", "2", "3", "4"].includes(k)) { const m = st.squad[+k - 1]; if (m && m.alive) { select(m.id); openMenu(); } return; }
-      if (k === "c") setPace("crawl");
-      if (k === "s") setPace("sneak");
-      if (k === "r") setPace("run");
       if (k === "k") { openMenu(); act("knife"); }
       if (k === "f") { openMenu(); act("shoot"); }
       if (k === "enter" && fireAtOnlyTarget()) return;

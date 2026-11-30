@@ -423,8 +423,9 @@ test("freezing: a good roll spots him", () => {
   clearSquad(st, ["D"]);
   place(st, "D", 11, 6, "sneak");
   Rules.freeze(st, "D");
+  assert.strictEqual(T.man(st, "D").pace, "crawl", "he drops flat to freeze");
   const g = T.guard(st, "3");
-  st.forceDice = [4];
+  st.forceDice = [5];
   T.lookAround(st, g);
   assert.strictEqual(g.state, "alerted");
 });
@@ -457,7 +458,7 @@ test("freezing in the lamp light is riskier", () => {
   clearSquad(st, ["D"]);
   place(st, "D", 11, 6, "sneak"); // in the lamp's light, three squares from Sentry 3
   Rules.freeze(st, "D");
-  assert.strictEqual(Rules.freezeNeed(st, T.guard(st, "3"), T.man(st, "D")), 3);
+  assert.strictEqual(Rules.freezeNeed(st, T.guard(st, "3"), T.man(st, "D")), 4, "lit: 4+ even lying flat (5+ in the dark)");
 });
 
 test("a frozen man thaws when his next turn starts", () => {
@@ -711,6 +712,46 @@ test("without recordSteps, orders keep no steps", () => {
   place(st, "D", 8, 8, "crawl");
   Rules.throwStone(st, "D", 12, 7);
   assert.ok(!st.steps || st.steps.length === 0);
+});
+
+test("every square he can reach is shown at the quietest pace that gets him there", () => {
+  const st = game();
+  clearSquad(st, ["A"]);
+  place(st, "A", 1, 9, "run");
+  const m = T.man(st, "A");
+  const reach = Rules.reachByPace(st, m);
+  // how many steps each square takes, walking (the run reach has every square)
+  const steps = Rules.reachable(st, Object.assign({}, m, { pace: "run" }));
+  reach.forEach((n, k) => {
+    const d = steps.get(k).d;
+    const want = d <= 2 ? "crawl" : (d <= 4 ? "sneak" : "run");
+    assert.strictEqual(n.pace, want, k + " is " + d + " steps away");
+  });
+  ["crawl", "sneak", "run"].forEach(p => assert.ok([...reach.values()].some(n => n.pace === p), "some " + p + " squares"));
+  assert.strictEqual(m.pace, "run", "looking changes nothing");
+});
+
+test("dragging a body, only crawl squares", () => {
+  const st = game();
+  clearSquad(st, ["A"]);
+  place(st, "A", 1, 9, "crawl");
+  T.man(st, "A").dragging = "x";
+  const reach = Rules.reachByPace(st, T.man(st, "A"));
+  assert.ok(reach.size > 0 && [...reach.values()].every(n => n.pace === "crawl"));
+});
+
+test("clicking a square walks there at that square's pace; the hover preview changes nothing", () => {
+  const st = game();
+  clearSquad(st, ["A"]);
+  place(st, "A", 1, 9, "run");
+  const crawlSpot = [...Rules.reachByPace(st, T.man(st, "A")).values()].find(n => n.pace === "crawl");
+  const p = Rules.previewAt(st, "A", crawlSpot.c, crawlSpot.r);
+  assert.strictEqual(p.pace, "crawl");
+  assert.strictEqual(T.man(st, "A").pace, "run", "the preview changes nothing");
+  const res = Rules.moveAt(st, "A", crawlSpot.c, crawlSpot.r);
+  assert.ok(res.ok);
+  assert.strictEqual(T.man(st, "A").pace, "crawl", "he crawled there");
+  assert.strictEqual(Rules.reachByPace(st, T.man(st, "A")).size, 0, "he has moved: nowhere else this turn");
 });
 
 // ---- run ----

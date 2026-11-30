@@ -159,6 +159,8 @@ h1 { font-family: var(--f-type); font-weight: 400; font-size: 1.9rem; letter-spa
 .tip .bad { color: var(--red); }
 .tip .warn { color: var(--amber); }
 .tip .good { color: var(--tommy); }
+.tip .pace-sneak { color: #e6d15a; }
+.tip .pace-run { color: #ec8a3a; }
 
 /* ---- the menu for a man: top left, with a thin pointer down to him ---- */
 .pointer { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none; overflow: visible; }

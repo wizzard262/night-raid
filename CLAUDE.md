@@ -20,6 +20,7 @@
   - Looks (picked from `tools/looks.html`): figures C, painted miniatures at true scale (German M35 helmet, jackboots, pouches, Kar98k; commando Denison smock, cap comforter, blackened face, webbing, silenced Sten); bases 2, flocked round with a glowing ring in the side's colour (v16, Steve: guards **red**, commandos **blue**; `SIDE_RING` in models.js); scenery B, a wargames table (flocked mat with dirt paths and tufts, wooden barrack huts, wooden posts with sagging barbed wire, layered pines, wooden crates)
 - The rules (first version, numbers in `data.js` are first guesses):
   - Each man can move once (crawl 2 silent, sneak 4 heard 1 square away, run 8 heard 3 away and seen at mid range) and do one thing a turn
+  - No pace to pick (Steve, v19): every square he can reach is coloured by the quietest pace that gets there (green crawl, yellow sneak, orange run); hover for the odds, click to go at that pace (`reachByPace`, `previewAt`, `moveAt`). Freeze drops him flat
   - A guard sees 45° either side of where he faces: anyone within 3 squares; runners or anyone lit within 8; lit squares within 14. Huts, crates and the dish block sight; the wire and the tower legs don't
   - A guard who hears a noise turns to look at once (so he may see you), then walks over to look and gives up after 2 turns
   - A guard who sees a man or a body shouts (others within 8 turn suspicious), then fires his rifle in his next turn: that's the alarm, unless he's silenced first. A guard also feels anyone right beside him at the start of his move
