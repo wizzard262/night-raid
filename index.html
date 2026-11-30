@@ -7,35 +7,36 @@
 <meta name="description" content="A stealth game: four commandos slip into a German radar post at night.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Special+Elite&family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="css/style.css?v=19">
+<link rel="stylesheet" href="css/style.css?v=20">
 </head>
 <body>
 <div class="app">
-  <header>
-    <div class="title">
-      <h1>Night Raid</h1>
-      <div class="op">Operation Nightjar · coastal radar post, Normandy · 02:40</div>
-    </div>
-    <div class="bar">
-      <span class="pill" id="round">Round 1</span>
-      <span class="pill" id="dawn">Dawn in 20 rounds</span>
-      <span class="pill now" id="phase">Commandos move</span>
-      <button class="btn small on" type="button" id="viewTilt"><b>Tilted</b></button>
-      <button class="btn small" type="button" id="viewTop"><b>Top-down</b> <kbd>T</kbd></button>
-      <button class="btn small" type="button" id="sound"><b>Sound on</b></button>
-      <button class="btn small" type="button" id="help"><b>How to play</b></button>
-    </div>
-  </header>
-
-  <div class="stage" id="stage">
-    <div class="banner" id="banner"></div>
-    <div class="tip" id="tip" hidden></div>
-    <svg class="pointer" id="pointer" hidden aria-hidden="true"></svg>
-    <div class="bubbles" id="bubbles"></div>
+  <!-- Down the left (Steve, 2026-11-30, v20): the title, the buttons, the squad, the man's orders, the alert and the
+       log, so the board gets the whole rest of the screen -->
+  <aside class="side" id="side">
+    <header>
+      <div class="title">
+        <h1>Night Raid</h1>
+        <div class="op">Operation Nightjar · Normandy · 02:40</div>
+      </div>
+      <div class="bar">
+        <span class="pill" id="round">Round 1</span>
+        <span class="pill" id="dawn">Dawn in 20 rounds</span>
+        <span class="pill now" id="phase">Commandos move</span>
+      </div>
+      <div class="bar">
+        <button class="btn small on" type="button" id="viewTilt"><b>Tilted</b></button>
+        <button class="btn small" type="button" id="viewTop"><b>Top-down</b> <kbd>T</kbd></button>
+        <button class="btn small" type="button" id="sound"><b>Sound on</b></button>
+        <button class="btn small" type="button" id="help"><b>How to play</b></button>
+      </div>
+    </header>
+    <section class="card">
+      <h2>Squad: click a man for his orders</h2>
+      <div class="squad" id="squad"></div>
+    </section>
     <div class="menu" id="menu" hidden></div>
-  </div>
-
-  <footer class="bars">
+    <button class="end" type="button" id="endTurn">End turn<span>the guards move</span><kbd>E</kbd></button>
     <section class="card">
       <h2>Camp alert</h2>
       <div class="ladder" id="ladder">
@@ -44,15 +45,19 @@
       <ul class="job" id="job"></ul>
     </section>
     <section class="card">
-      <h2>Squad: click a man for his orders</h2>
-      <div class="squad" id="squad"></div>
-    </section>
-    <section class="card">
       <h2>What happened</h2>
       <ul class="log" id="log"></ul>
     </section>
-    <button class="end" type="button" id="endTurn">End turn<span>the guards move</span><kbd>E</kbd></button>
-  </footer>
+  </aside>
+
+  <div class="stage" id="stage">
+    <div class="banner" id="banner"></div>
+    <div class="tip" id="tip" hidden></div>
+    <div class="bubbles" id="bubbles"></div>
+  </div>
+
+  <!-- the thin pointers from the orders to the man, and from each target's bubble to him, over everything -->
+  <svg class="pointer" id="pointer" hidden aria-hidden="true"></svg>
   <div id="ver">v11</div>
 </div>
 
@@ -91,13 +96,13 @@
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="js/data.js?v=19"></script>
-<script src="js/rules.js?v=19"></script>
-<script src="js/sound-files.js?v=19"></script>
-<script src="js/sound.js?v=19"></script>
-<script src="js/models.js?v=19"></script>
-<script src="js/board3d.js?v=19"></script>
-<script src="js/pointer.js?v=19"></script>
-<script src="js/main.js?v=19"></script>
+<script src="js/data.js?v=20"></script>
+<script src="js/rules.js?v=20"></script>
+<script src="js/sound-files.js?v=20"></script>
+<script src="js/sound.js?v=20"></script>
+<script src="js/models.js?v=20"></script>
+<script src="js/board3d.js?v=20"></script>
+<script src="js/pointer.js?v=20"></script>
+<script src="js/main.js?v=20"></script>
 </body>
 </html>

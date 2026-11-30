@@ -1,7 +1,7 @@
 // Night Raid: start-up, the bottom bar, the menu on a man, clicks, keys and the turn flow.
-// Layout (Steve, 2026-11-30, like Hedgerow): the board fills the screen, the bars are along the bottom,
+// Layout (Steve, 2026-11-30, v20): everything but the board is in a column down the left; the board fills the rest,
 // and every order is on a menu in the top left corner, with a thin pointer to the man you click.
-const VERSION = 19;
+const VERSION = 20;
 
 var Game = (function () {
   const D = DATA;
@@ -12,7 +12,6 @@ var Game = (function () {
   let mode = null;        // null, or "knife" / "shoot" while picking a target, or "stone" while picking where to throw
   let menuOpen = false;   // the menu for the selected man (top left, with a pointer to him)
   let pointerLoop = 0;    // the animation frame that keeps the pointer on the man
-  const MENU_GAP = 10;            // the menu's distance from the board's top left corner, in pixels
   const POINTER_HEIGHT = 0.9;     // the pointer aims at the man's chest (board units above the ground)
   const POINTER_TIP_GAP = 14;     // the point stops this many pixels short of him
   const POINTER_HALF_WIDTH = 4;   // half the pointer's width where it leaves the menu, in pixels
@@ -366,15 +365,25 @@ var Game = (function () {
     return who.length ? `${what}: heard by ${who.join(", ")}` : `${what}: nobody near enough to hear`;
   }
 
-  // The menu sits in the top left corner, out of the way; a thin pointer runs from it to the man
+  // The menu sits in the left column; a thin pointer runs from it across to the man
   function placeMenu(m) {
-    // the corner, a little in from the edge
-    const menu = $("menu");
-    menu.style.left = MENU_GAP + "px";
-    menu.style.top = MENU_GAP + "px";
     // draw the pointer now, then keep it on the man while the menu is open
     drawPointer();
     followMan();
+  }
+
+  // Where the board is on the page: the pointers are drawn over the whole page, the board works in its own pixels
+  function stageOffset() {
+    const r = $("stage").getBoundingClientRect();
+    return { x: r.left, y: r.top };
+  }
+
+  // A board point or box, moved to page pixels
+  function onPage(p, off) {
+    return { x: p.x + off.x, y: p.y + off.y };
+  }
+  function boxOnPage(b, off) {
+    return { left: b.left + off.x, top: b.top + off.y, width: b.width, height: b.height };
   }
 
   // Redraw the pointers every frame while the menu or the target bubbles are up (the view can turn and men can move)
@@ -393,16 +402,20 @@ var Game = (function () {
   // The pointers: a thin green wedge from the menu to the man, and a red one from each target's bubble to him
   function drawPointer() {
     const shapes = [];
+    const off = stageOffset();
     // the menu's: wide at the menu's edge, coming to a point just short of the man
     const m = man(selected);
     if (m && menuOpen) {
-      const to = Board.screenPos(m.c, m.r, POINTER_HEIGHT);
+      const to = onPage(Board.screenPos(m.c, m.r, POINTER_HEIGHT), off);
       const shape = Pointer.wedge(menuBox(), to, { tipGap: POINTER_TIP_GAP, halfWidth: POINTER_HALF_WIDTH });
       // (none when he's under the menu or right beside it)
       if (shape) shapes.push({ d: shape, kind: "" });
     }
     // each target bubble's, after moving the bubbles to where they cover nobody
-    placeBubbles().forEach(shape => shapes.push({ d: shape, kind: "aim" }));
+    placeBubbles().forEach(b => {
+      const shape = Pointer.wedge(boxOnPage(b.box, off), onPage(b.to, off), { tipGap: BUBBLE_TIP_GAP, halfWidth: POINTER_HALF_WIDTH });
+      if (shape) shapes.push({ d: shape, kind: "aim" });
+    });
     // nothing to draw
     if (!shapes.length) { hidePointer(); return; }
     // draw them
@@ -449,20 +462,19 @@ var Game = (function () {
     followMan();
   }
 
-  // Move each bubble to a spot near its target that covers no other man, guard, bubble or the menu.
-  // Gives the pointer shapes, one a bubble.
+  // Move each bubble to a spot near its target that covers no other man, guard or bubble, or the tip.
+  // Gives each bubble's box and its target's point, in the board's pixels.
   function placeBubbles() {
     const list = targetList();
     const bubbles = [...$("bubbles").children];
     if (!list.length || bubbles.length !== list.length) return [];
     const stage = $("stage");
     const bounds = { width: stage.clientWidth, height: stage.clientHeight };
-    // what not to cover: every man and guard, the menu and the tip at the foot of the board
+    // what not to cover: every man and guard, and the tip at the foot of the board
     const avoid = figureBoxes();
-    if (menuOpen) avoid.push(menuBox());
     if (!$("tip").hidden) avoid.push(boxOf($("tip")));
     // each target in turn; each bubble placed is one more thing for the next to avoid
-    const shapes = [];
+    const placed = [];
     list.forEach((t, i) => {
       const bubble = bubbles[i];
       const to = targetPoint(t.id);
@@ -471,11 +483,9 @@ var Game = (function () {
       bubble.style.left = box.left + "px";
       bubble.style.top = box.top + "px";
       avoid.push(box);
-      // the long thin pointer from the bubble to him
-      const shape = Pointer.wedge(box, to, { tipGap: BUBBLE_TIP_GAP, halfWidth: POINTER_HALF_WIDTH });
-      if (shape) shapes.push(shape);
+      placed.push({ box, to });
     });
-    return shapes;
+    return placed;
   }
 
   // Where a target's chest is on the screen (the tower guard is up his tower)
@@ -523,10 +533,10 @@ var Game = (function () {
     return true;
   }
 
-  // The menu's box on the stage, in pixels
+  // The menu's box on the page, in pixels
   function menuBox() {
-    const menu = $("menu");
-    return { left: menu.offsetLeft, top: menu.offsetTop, width: menu.offsetWidth, height: menu.offsetHeight };
+    const r = $("menu").getBoundingClientRect();
+    return { left: r.left, top: r.top, width: r.width, height: r.height };
   }
 
   function hidePointer() {

@@ -181,3 +181,12 @@ Each of Steve's prompts about the game, in short, and what was done.
 - Dragging a body: green squares only
 - Assumed: **Freeze** now always drops him flat (it used to depend on the pace you'd picked), so it gets the lying-flat chance
 - Tests: 60 rule tests pass (3 new, 2 freeze tests updated); 9 pointer tests pass; screenshots 20
+
+## 24. Everything down the left; a bigger board (v20)
+
+- Steve: put the menu on the left and zoom in some more to make the board bigger on screen; with the menu on the left the board can fill down and to the right of the screen; put the top menu at the top of the new left menu too, so we get even more game board on the screen
+- A column down the left now holds everything that isn't the board, top to bottom: the title, round and dawn, the view, sound and help buttons, the squad, the selected man's orders, **End turn**, the camp alert and what happened (it scrolls if the window is short)
+- The board fills the whole rest of the screen, top to bottom and out to the right, and the camera comes in a little closer (`ZOOM` in board3d.js; kept at 0.95 so the men starting outside the wire stay in view)
+- The thin green pointer now runs from the orders in the left column across to the man; the target bubbles still sit on the board beside each target
+- On a narrow screen the board comes first and the column goes below it
+- Tests: 60 rule tests and 9 pointer tests pass; screenshots 21

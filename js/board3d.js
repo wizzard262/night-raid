@@ -958,11 +958,14 @@ var Board = (function () {
   }
   const isTop = () => elevTarget > 80;
 
+  // How far back the camera sits to fit the board; ZOOM below 1 comes in closer (Steve, v20: a bigger board,
+  // just the edge of the trees trimmed)
+  const ZOOM = 0.95;
   function distFor(aspect) {
     const t = Math.tan(camera.fov * Math.PI / 360);
     const needW = 13.2 / (t * aspect);
     const needH = (elev > 80 ? 8.9 : 8.9 * Math.sin(elev * Math.PI / 180) + 1.2) / t;
-    return Math.max(needW, needH);
+    return Math.max(needW, needH) * ZOOM;
   }
 
   function placeCamera() {
