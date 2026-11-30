@@ -1,7 +1,7 @@
 // Night Raid: start-up, the bottom bar, the menu on a man, clicks, keys and the turn flow.
 // Layout (Steve, 2026-11-30, like Hedgerow): the board fills the screen, the bars are along the bottom,
-// and every order is on a menu that pops up beside the man you click.
-const VERSION = 11;
+// and every order is on a menu in the top left corner, with a thin pointer to the man you click.
+const VERSION = 12;
 
 var Game = (function () {
   const D = DATA;
@@ -10,7 +10,12 @@ var Game = (function () {
   let st = null;          // the game state (js/rules.js)
   let selected = "D";     // the man whose orders are shown
   let mode = null;        // null, or "knife" / "shoot" while picking a target, or "stone" while picking where to throw
-  let menuOpen = false;   // the menu beside the selected man
+  let menuOpen = false;   // the menu for the selected man (top left, with a pointer to him)
+  let pointerLoop = 0;    // the animation frame that keeps the pointer on the man
+  const MENU_GAP = 10;            // the menu's distance from the board's top left corner, in pixels
+  const POINTER_HEIGHT = 0.9;     // the pointer aims at the man's chest (board units above the ground)
+  const POINTER_TIP_GAP = 14;     // the point stops this many pixels short of him
+  const POINTER_HALF_WIDTH = 4;   // half the pointer's width where it leaves the menu, in pixels
   let hoverCell = null;   // the square under the mouse
   let evDone = 0;         // how many of st.events have been shown
   let busy = false;       // true while the guards' turn plays out
@@ -187,7 +192,7 @@ var Game = (function () {
   }
 
   // =====================================================================
-  // The menu beside the man: pace, then everything he can do
+  // The menu for the man: pace, then everything he can do
   // =====================================================================
   function openMenu() {
     const m = man(selected);
@@ -290,18 +295,56 @@ var Game = (function () {
     return who.length ? `${what}: heard by ${who.join(", ")}` : `${what}: nobody near enough to hear`;
   }
 
-  // Put the menu just to the side of the man, kept on the board
+  // The menu sits in the top left corner, out of the way; a thin pointer runs from it to the man
   function placeMenu(m) {
+    // the corner, a little in from the edge
     const menu = $("menu");
-    const stage = $("stage");
-    const p = Board.screenPos(m.c, m.r, 0.6);
-    const w = menu.offsetWidth, h = menu.offsetHeight;
-    let left = p.x + 34;
-    if (left + w > stage.clientWidth - 8) left = p.x - 34 - w;
-    let top = p.y - h / 2;
-    top = Math.max(8, Math.min(stage.clientHeight - h - 8, top));
-    menu.style.left = Math.max(8, left) + "px";
-    menu.style.top = top + "px";
+    menu.style.left = MENU_GAP + "px";
+    menu.style.top = MENU_GAP + "px";
+    // draw the pointer now, then keep it on the man while the menu is open
+    drawPointer();
+    followMan();
+  }
+
+  // Redraw the pointer every frame while the menu is open (the view can turn and the man can move)
+  function followMan() {
+    // one loop at a time
+    if (pointerLoop) return;
+    // each frame: redraw, or stop once the menu has closed
+    const step = () => {
+      if (!menuOpen) { pointerLoop = 0; hidePointer(); return; }
+      drawPointer();
+      pointerLoop = requestAnimationFrame(step);
+    };
+    pointerLoop = requestAnimationFrame(step);
+  }
+
+  // A thin wedge: wide at the menu's edge, coming to a point just short of the man
+  function drawPointer() {
+    // the man the menu is for
+    const m = man(selected);
+    if (!m || !menuOpen) { hidePointer(); return; }
+    // where he is on screen, and where the menu is
+    const to = Board.screenPos(m.c, m.r, POINTER_HEIGHT);
+    const box = menuBox();
+    const shape = Pointer.wedge(box, to, { tipGap: POINTER_TIP_GAP, halfWidth: POINTER_HALF_WIDTH });
+    // no pointer when he's under the menu or right beside it
+    if (!shape) { hidePointer(); return; }
+    // draw it
+    const svg = $("pointer");
+    svg.querySelector("path").setAttribute("d", shape);
+    // (an svg has no "hidden" property, so it's the attribute itself)
+    svg.removeAttribute("hidden");
+  }
+
+  // The menu's box on the stage, in pixels
+  function menuBox() {
+    const menu = $("menu");
+    return { left: menu.offsetLeft, top: menu.offsetTop, width: menu.offsetWidth, height: menu.offsetHeight };
+  }
+
+  function hidePointer() {
+    $("pointer").setAttribute("hidden", "");
   }
 
   // =====================================================================
@@ -538,7 +581,6 @@ var Game = (function () {
     Board.init($("stage"));
     Board.onClick(onCell);
     Board.onHover(onHover);
-    Board.onTurn(closeMenu);
     bindKeys();
     $("endTurn").addEventListener("click", endTurn);
     $("viewTilt").addEventListener("click", () => setTopView(false));
@@ -560,7 +602,6 @@ var Game = (function () {
       Sound.setMuted(!Sound.isMuted());
       $("sound").querySelector("b").textContent = Sound.isMuted() ? "Sound off" : "Sound on";
     });
-    window.addEventListener("resize", closeMenu);
     // show a game behind the briefing
     newGame();
     setInterval(pumpEvents, 100);

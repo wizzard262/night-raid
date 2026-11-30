@@ -111,3 +111,10 @@ Each of Steve's prompts about the game, in short, and what was done.
 - A guard who could see a man as he moves rolls once that move to spot him: 2+ (83%) within close range (3 squares, more at dawn), 4+ (50%) further off (runners or men in the light). That includes a guard who turns round at a footstep. A man standing still in plain view in the guards' turn is still seen; that's what Freeze is for
 - The hover tip gives the chance for each guard: "In view of Sentry 3 (50% he spots you)"; noise stays "100% heard by …"
 - Tests: 48 rule tests pass (3 new); screenshots 12
+
+## 16. The menu goes to the top left corner, with a pointer (v12)
+
+- Steve: put the context menu up in the top left corner, out of the way; make a tiny, pointy, thin arrow from the word bubble to the man
+- The man's menu now always sits in the board's top left corner. A thin green wedge runs from the menu's nearest edge to the man, coming to a point just short of him. It follows him every frame, so the menu now stays open while you turn the view or resize the window
+- Assumed: the pointer hides when the man is under the menu or right beside it (there's no room for one)
+- Tests: 48 rule tests and 4 new pointer tests pass; screenshots 13

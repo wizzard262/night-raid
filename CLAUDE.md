@@ -4,17 +4,18 @@
 - After every prompt about the game, add a short summary of it to [PROMPTS.md](PROMPTS.md) (spelling fixed), with any assumptions made
 - After each change to the game, save numbered screenshots in `screenshots/` (`02-short-name.png`, …), taken in a visible browser: `node tools/shot.js <number>` (borrows Playwright from `..\harrier-carrier-playwright-tests`; it also plays a few turns and prints any page errors)
 - The version (`VERSION` in `js/main.js`, shown bottom right, and `?v=` on every script link in `index.html`) goes up by 1 with each change
-- Tests: `node tests/rules.test.js` (the rules, including 200 games of random moves). `node tests/rules.test.js "<words>"` runs only the tests whose names contain those words. Run them with every change and add to them
+- Tests: `node tests/rules.test.js` (the rules, including 200 games of random moves) and `node tests/pointer.test.js` (the menu's pointer). `node tests/rules.test.js "<words>"` runs only the tests whose names contain those words. Run them with every change and add to them
 - Plain JavaScript, classic scripts loaded in order (no modules, no `fetch`), so it runs straight from the file; three.js r128 from cdnjs
   - `js/data.js`: the map and every number to tune
   - `js/rules.js`: the rules (no drawing, no page; tested in Node)
   - `js/models.js`: the 3D models: painted men posed by pace and state, flocked bases, barrack huts, crates, pines, posts and wire, the ground's texture
   - `js/board3d.js`: the 3D table, camera, overlays and picking
+  - `js/pointer.js`: the shape of the thin pointer from the menu to the man
   - `js/sound.js`: every sound made in code with Web Audio (no sound files)
   - `js/main.js`: the bottom bars, the menu on a man, clicks, keys and the turn flow
 - Decisions (Steve, 2026-11-30):
   - Turn order: all the commandos go, then all the guards
-  - Layout, like Hedgerow: the board fills the screen, the bars along the bottom, every order on a menu that pops up beside the man you click (`renderMenu` in main.js, placed by `Board.screenPos`)
+  - Layout, like Hedgerow: the board fills the screen, the bars along the bottom, every order on a menu for the man you click (`renderMenu` in main.js). Since v12 (Steve, 2026-11-30) the menu sits in the board's top left corner, out of the way, with a thin pointed wedge from it to the man (`placeMenu`, `drawPointer`; the shape is `js/pointer.js`, tested by `tests/pointer.test.js`)
   - View: Hedgerow's tilted 3D camera (53°); hut roofs fade when someone is behind them; **T** or the Top-down button looks straight down
   - Looks (picked from `tools/looks.html`): figures C, painted miniatures at true scale (German M35 helmet, jackboots, pouches, Kar98k; commando Denison smock, cap comforter, blackened face, webbing, silenced Sten); bases 2, flocked round with a rim in the side's colour; scenery B, a wargames table (flocked mat with dirt paths and tufts, wooden barrack huts, wooden posts with sagging barbed wire, layered pines, wooden crates)
 - The rules (first version, numbers in `data.js` are first guesses):
