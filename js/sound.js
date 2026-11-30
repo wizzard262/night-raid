@@ -57,7 +57,12 @@ var Sound = (function () {
   }
 
   const sounds = {
-    knife: () => { noiseBurst(0.12, 3000, 2, 0.25, "highpass"); noiseBurst(0.2, 300, 1, 0.3, "lowpass", 0.08); },
+    // a quick scuffle of cloth and boots, then the blow
+    knife: () => { noiseBurst(0.35, 900, 0.8, 0.35, "bandpass"); noiseBurst(0.12, 3000, 2, 0.4, "highpass", 0.2); noiseBurst(0.2, 300, 1, 0.5, "lowpass", 0.28); },
+    // a body hitting the ground
+    thud: () => { noiseBurst(0.25, 180, 0.7, 0.8, "lowpass"); tone(90, 40, 0.3, 0.45, "sine"); },
+    // a stone leaving the hand
+    whoosh: () => { noiseBurst(0.3, 1400, 1.5, 0.25, "bandpass"); },
     welrod: () => { noiseBurst(0.18, 220, 1, 0.6, "lowpass"); tone(120, 60, 0.12, 0.3, "sine"); },
     delisle: () => { noiseBurst(0.15, 260, 1, 0.5, "lowpass"); noiseBurst(0.05, 2500, 4, 0.12, "bandpass", 0.12); },
     sten: () => { for (let i = 0; i < 4; i++) noiseBurst(0.08, 300, 1, 0.45, "lowpass", i * 0.09); },
@@ -71,7 +76,8 @@ var Sound = (function () {
     miss: () => tone(300, 150, 0.2, 0.12, "triangle"),
     boom: () => { noiseBurst(1.8, 200, 0.4, 1, "lowpass"); tone(60, 25, 1.5, 0.6, "sine"); },
     dead: () => tone(200, 80, 0.5, 0.15, "triangle"),
-    stone: () => { [0, 0.09, 0.16].forEach((w, i) => noiseBurst(0.05, 2200 - i * 300, 6, 0.35 - i * 0.08, "bandpass", w)); },
+    // the stone lands and bounces twice, matching what you see
+    stone: () => { [0, 0.25, 0.4].forEach((w, i) => { noiseBurst(0.07, 2400 - i * 300, 5, 0.7 - i * 0.2, "bandpass", w); tone(1100 - i * 150, 700, 0.06, 0.12 - i * 0.03, "triangle", w); }); },
     glass: () => { for (let i = 0; i < 6; i++) tone(2400 + Math.random() * 2400, 1800, 0.12, 0.08, "triangle", i * 0.03); noiseBurst(0.25, 5000, 1, 0.2, "highpass"); },
     watch: () => tone(330, 330, 0.08, 0.08, "square")
   };

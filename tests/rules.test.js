@@ -591,6 +591,39 @@ test("one roll a guard for each move", () => {
   assert.notStrictEqual(T.guard(st, "3").state, "alerted", "he missed him once, and doesn't roll again this move");
 });
 
+test("a knife says where the knife man struck from, so the board can show him lunge", () => {
+  const st = game();
+  clearSquad(st, ["D"]);
+  place(st, "D", 6, 11, "crawl");
+  st.forceDice = [6];
+  Rules.knife(st, "D", "1");
+  const e = st.events.find(x => x.type === "knife");
+  assert.deepStrictEqual([e.fc, e.fr, e.c, e.r], [6, 11, 6, 12]);
+});
+
+test("a knife that fails says so, and where from", () => {
+  const st = game();
+  clearSquad(st, ["D"]);
+  place(st, "D", 6, 11, "crawl");
+  T.guard(st, "1").face = 270;
+  st.forceDice = [1];
+  Rules.knife(st, "D", "1");
+  const e = st.events.find(x => x.type === "miss");
+  assert.ok(e.knife, "marked as a knife miss");
+  assert.deepStrictEqual([e.fc, e.fr], [6, 11]);
+});
+
+test("a stone's event says where it was thrown from and where it lands, then its noise", () => {
+  const st = game();
+  clearSquad(st, ["D"]);
+  place(st, "D", 8, 8, "crawl");
+  Rules.throwStone(st, "D", 12, 7);
+  const i = st.events.findIndex(x => x.type === "stone");
+  const e = st.events[i];
+  assert.deepStrictEqual([e.fc, e.fr, e.c, e.r], [8, 8, 12, 7]);
+  assert.ok(st.events.slice(i + 1).some(x => x.type === "noise"), "the noise ring comes after the throw, so it waits for the landing");
+});
+
 // ---- run ----
 const only = process.argv[2] || "";
 let pass = 0, fail = 0;

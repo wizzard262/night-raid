@@ -118,3 +118,12 @@ Each of Steve's prompts about the game, in short, and what was done.
 - The man's menu now always sits in the board's top left corner. A thin green wedge runs from the menu's nearest edge to the man, coming to a point just short of him. It follows him every frame, so the menu now stays open while you turn the view or resize the window
 - Assumed: the pointer hides when the man is under the menu or right beside it (there's no room for one)
 - Tests: 48 rule tests and 4 new pointer tests pass; screenshots 13
+
+## 17. You can see a stone and a knife happen (v13)
+
+- Steve: when I threw a stone or used the knife I saw no effect, on my turn or the guards'. It needs some sound, and we need to see what happens with some movement. (Then: there is some sound; my sound was off)
+- **Stone**: it flies from the thrower's hand in an arc, spinning, lands with a puff of dust, bounces twice and lies there a few seconds. A whoosh as it's thrown; the clatter, the noise ring and "Clatter" come as it lands, and the guards' reactions wait until then
+- **Knife**: the knife man darts at his target and back, with a scuffle sound; the roll floats up as he gets there
+- **Anyone killed** (knife, shot, dog, commando) now topples over and lands with a thud before his body shows, instead of just swapping for a body
+- Assumed: the guard who hears the stone still turns his head as it's thrown (his turn to look comes from the rules at once)
+- Tests: 51 rule tests pass (3 new: the knife and stone events say where they came from); screenshots 14 (14-stone-and-knife shows the stone in the air, landing, and a guard falling)

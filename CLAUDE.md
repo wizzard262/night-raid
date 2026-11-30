@@ -9,7 +9,7 @@
   - `js/data.js`: the map and every number to tune
   - `js/rules.js`: the rules (no drawing, no page; tested in Node)
   - `js/models.js`: the 3D models: painted men posed by pace and state, flocked bases, barrack huts, crates, pines, posts and wire, the ground's texture
-  - `js/board3d.js`: the 3D table, camera, overlays and picking
+  - `js/board3d.js`: the 3D table, camera, overlays and picking; the moving bits (a thrown stone's arc, a knife man's lunge, the dead toppling over: `throwStone`, `lunge`, `startFall`)
   - `js/pointer.js`: the shape of the thin pointer from the menu to the man
   - `js/sound.js`: every sound made in code with Web Audio (no sound files)
   - `js/main.js`: the bottom bars, the menu on a man, clicks, keys and the turn flow
@@ -37,4 +37,5 @@
   - Tricks (Steve, 2026-11-30): throw a stone (6 squares, noise 3 where it lands); shoot out the lamp (darkens the yard); overwatch (a gunman fires at the first guard who steps into his view in the guards' turn)
   - Once the alarm is up the guards hunt by leads (`st.leads`: last seen or heard), not by knowing where everyone is
   - Win: papers carried by a living man, charge set, every living man outside the wire. Rated Ghosts (no alarm, nobody lost), Quiet (no alarm) or Loud. Lose: everyone dead, or the sapper dead before the charge is set
+- Seeing things happen (Steve, 2026-11-30, v13): events wait their turn while something is still moving (`holdFor` in main.js), so a stone's noise ring and the guards' reactions come when it lands
 - Repo `wizzard262/night-raid` (public); live on GitHub Pages from `main`: https://wizzard262.github.io/night-raid/ . On the harriercarrier.com home page as a banner (`HarrierCarrierWebsite/assets/night_raid_banner*.webp`, made by `node tools/make-banner.js`)

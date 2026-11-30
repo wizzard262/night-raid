@@ -13,7 +13,7 @@ var Board = (function () {
   };
 
   let renderer, scene, camera, stage, spot;
-  const handlers = { click: null, hover: null, turn: null };
+  const handlers = { click: null, hover: null, turn: null, thud: null };
   let lastState = null;
 
   // =====================================================================
@@ -363,6 +363,10 @@ var Board = (function () {
   let conesDirty = true;
   const flashes = [];       // floating words
   const ripples = [];       // noise rings spreading out
+  const fallers = [];       // men, guards and dogs toppling over as they die (then their body shows)
+  const stones = [];        // stones in the air, bouncing, then lying there a moment
+  const puffs = [];         // little puffs of dust where a stone lands
+  const lunges = [];        // a knife man darting at his target and back
 
   const icons = {};
   function icon(kind) {
@@ -391,6 +395,158 @@ var Board = (function () {
     if (!e) return;
     scene.remove(e.fig);
     delete ents[id];
+  }
+
+  // The body that a man, guard or dog leaves behind: guard "g1" leaves body "bb1", man "mA" body "bbA", the dog "bbdog"
+  function bodyEntOf(id) {
+    if (id === "dog") return "bbdog";
+    return "bb" + id.slice(1);
+  }
+
+  // He topples forward where he stood; his body only shows once he's down
+  function startFall(id, body) {
+    const e = ents[id];
+    delete ents[id];
+    // his alert icon and letter go at once
+    if (e.icon) e.fig.remove(e.icon);
+    if (e.tag) e.fig.remove(e.tag);
+    // tip him forward, on his own heading
+    e.fig.rotation.order = "YXZ";
+    // the body waits for him to land
+    body.fig.visible = false;
+    // a moment's pause first, so a knife man can reach him
+    fallers.push({ fig: e.fig, body, t: -FALL_DELAY });
+  }
+
+  // Each frame: tip the fallers over, then swap each for his body
+  function updateFalls(dt) {
+    for (let i = fallers.length - 1; i >= 0; i--) {
+      const f = fallers[i];
+      f.t += dt;
+      // how far over he is: 0 standing, 1 flat
+      const k = Math.max(0, Math.min(1, f.t / FALL_TIME));
+      // speeding up as he goes, like a real fall
+      f.fig.rotation.x = k * k * Math.PI / 2;
+      // down: the body takes his place, with a thud
+      if (k >= 1) {
+        scene.remove(f.fig);
+        f.body.fig.visible = true;
+        fallers.splice(i, 1);
+        if (handlers.thud) handlers.thud();
+      }
+    }
+  }
+
+  // A stone thrown from one square to another: it flies in an arc, bounces twice and lies there a moment
+  function throwStone(fc, fr, c, r, onLand) {
+    const mesh = new THREE.Mesh(new THREE.DodecahedronGeometry(0.1), new THREE.MeshLambertMaterial({ color: 0xc9c8ba, transparent: true }));
+    mesh.castShadow = true;
+    scene.add(mesh);
+    // from his hand to the middle of the square
+    const from = { x: wx(fc), y: 0.9, z: wz(fr) };
+    const to = { x: wx(c), y: 0.1, z: wz(r) };
+    // further throws go higher and take longer
+    const dist = Math.hypot(to.x - from.x, to.z - from.z);
+    const flight = Math.min(1.1, 0.45 + dist * 0.08);
+    const peak = 1.2 + dist * 0.25;
+    stones.push({ mesh, from, to, flight, peak, t: 0, landed: false, onLand });
+    mesh.position.set(from.x, from.y, from.z);
+    return flight;
+  }
+
+  // Each frame: move each stone along its arc, then its bounces, then fade it
+  function updateStones(dt) {
+    for (let i = stones.length - 1; i >= 0; i--) {
+      const s = stones[i];
+      s.t += dt;
+      const p = s.mesh.position;
+      if (s.t < s.flight) {
+        // in the air: a straight line across, an arc up and down
+        const k = s.t / s.flight;
+        p.x = s.from.x + (s.to.x - s.from.x) * k;
+        p.z = s.from.z + (s.to.z - s.from.z) * k;
+        p.y = s.from.y + (s.to.y - s.from.y) * k + s.peak * 4 * k * (1 - k);
+        s.mesh.rotation.x += dt * 14;
+        s.mesh.rotation.z += dt * 9;
+        continue;
+      }
+      // the first time it hits the ground: dust, and the clatter
+      if (!s.landed) {
+        s.landed = true;
+        dustPuff(s.to.x, s.to.z);
+        if (s.onLand) s.onLand();
+      }
+      // two little bounces on along the same line, then still
+      const after = s.t - s.flight;
+      const len = Math.hypot(s.to.x - s.from.x, s.to.z - s.from.z) || 1;
+      const dirX = (s.to.x - s.from.x) / len * 0.25;
+      const dirZ = (s.to.z - s.from.z) / len * 0.25;
+      let hop = 0;
+      if (after < 0.25) hop = Math.sin(after / 0.25 * Math.PI) * 0.22;
+      else if (after < 0.4) hop = Math.sin((after - 0.25) / 0.15 * Math.PI) * 0.07;
+      const slide = Math.min(1, after / 0.4);
+      p.x = s.to.x + dirX * slide;
+      p.z = s.to.z + dirZ * slide;
+      p.y = s.to.y + hop;
+      // it lies there a while, then fades away
+      if (after > 2.5) s.mesh.material.opacity = Math.max(0, 1 - (after - 2.5) / 0.8);
+      if (after > 3.3) {
+        scene.remove(s.mesh);
+        s.mesh.geometry.dispose();
+        s.mesh.material.dispose();
+        stones.splice(i, 1);
+      }
+    }
+  }
+
+  // A small puff of dust on the ground that spreads and fades
+  function dustPuff(x, z) {
+    const m = flatDisc(0.3, 0xb9b39a, 0.55, x, z, 0.06);
+    scene.add(m);
+    puffs.push({ m, t: 0 });
+  }
+
+  function updatePuffs(dt) {
+    for (let i = puffs.length - 1; i >= 0; i--) {
+      const f = puffs[i];
+      f.t += dt;
+      const s = 1 + f.t * 3;
+      f.m.scale.set(s, s, s);
+      f.m.material.opacity = Math.max(0, 0.55 * (1 - f.t / 0.7));
+      if (f.t > 0.7) {
+        scene.remove(f.m);
+        f.m.geometry.dispose();
+        f.m.material.dispose();
+        puffs.splice(i, 1);
+      }
+    }
+  }
+
+  // A knife man darts most of the way to his target and back again
+  function lunge(fc, fr, c, r) {
+    // the man standing on the square he struck from
+    const found = Object.entries(ents).find(([id, x]) => id.charAt(0) === "m" && Math.abs(x.goal.x - wx(fc)) < 0.01 && Math.abs(x.goal.z - wz(fr)) < 0.01);
+    if (!found) return;
+    const ent = found[1];
+    // most of the way to his target
+    const dx = (wx(c) - wx(fc)) * 0.6;
+    const dz = (wz(r) - wz(fr)) * 0.6;
+    lunges.push({ ent, home: { x: ent.goal.x, z: ent.goal.z }, dx, dz, t: 0 });
+  }
+
+  // Each frame: move each lunging man's goal out and back
+  function updateLunges(dt) {
+    for (let i = lunges.length - 1; i >= 0; i--) {
+      const l = lunges[i];
+      l.t += dt;
+      // out and back on a smooth curve
+      const k = Math.sin(Math.min(1, l.t / LUNGE_TIME) * Math.PI);
+      l.ent.goal = { x: l.home.x + l.dx * k, z: l.home.z + l.dz * k };
+      if (l.t >= LUNGE_TIME) {
+        l.ent.goal = { x: l.home.x, z: l.home.z };
+        lunges.splice(i, 1);
+      }
+    }
   }
 
   // Queue a walk along the path the rules took, or snap to where they say
@@ -503,7 +659,13 @@ var Board = (function () {
       routeEnt(e, b);
     });
 
-    Object.keys(ents).forEach(id => { if (!live.has(id)) dropEnt(id); });
+    // gone this time: anyone who has just died topples over first; anything else just goes
+    Object.keys(ents).forEach(id => {
+      if (live.has(id)) return;
+      const bodyId = bodyEntOf(id);
+      if (ents[bodyId]) startFall(id, ents[bodyId]);
+      else dropEnt(id);
+    });
 
     // the papers lying on the ground, the papers and charge rings
     papersMark.visible = st.papers.where === "safe";
@@ -746,6 +908,9 @@ var Board = (function () {
   // =====================================================================
   let lastT = 0;
   const SPEED = 4.5; // squares a second when walking
+  const FALL_DELAY = 0.25;  // seconds before a dying man starts to fall (a knife man is still reaching him)
+  const FALL_TIME = 0.55;   // seconds to fall flat
+  const LUNGE_TIME = 0.6;   // seconds for a knife man to dart in and back
   const still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   function moving() {
@@ -819,6 +984,12 @@ var Board = (function () {
       if (r.t > 1.1) { scene.remove(r.m); ripples.splice(i, 1); }
     }
 
+    // deaths, stones, dust and knife lunges
+    updateFalls(dt);
+    updateStones(dt);
+    updatePuffs(dt);
+    updateLunges(dt);
+
     updateRoofs();
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
@@ -883,7 +1054,8 @@ var Board = (function () {
   }
 
   return {
-    init, sync, setOverlay, flash, ripple, setView, isTop, moving, resize, hidePapersLabel, screenPos,
+    init, sync, setOverlay, flash, ripple, setView, isTop, moving, resize, hidePapersLabel, screenPos, throwStone, lunge,
+    onThud: fn => { handlers.thud = fn; },
     onTurn: fn => { handlers.turn = fn; },
     onClick: fn => { handlers.click = fn; },
     onHover: fn => { handlers.hover = fn; }

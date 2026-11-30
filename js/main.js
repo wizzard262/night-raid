@@ -1,7 +1,7 @@
 // Night Raid: start-up, the bottom bar, the menu on a man, clicks, keys and the turn flow.
 // Layout (Steve, 2026-11-30, like Hedgerow): the board fills the screen, the bars are along the bottom,
 // and every order is on a menu in the top left corner, with a thin pointer to the man you click.
-const VERSION = 12;
+const VERSION = 13;
 
 var Game = (function () {
   const D = DATA;
@@ -16,6 +16,7 @@ var Game = (function () {
   const POINTER_HEIGHT = 0.9;     // the pointer aims at the man's chest (board units above the ground)
   const POINTER_TIP_GAP = 14;     // the point stops this many pixels short of him
   const POINTER_HALF_WIDTH = 4;   // half the pointer's width where it leaves the menu, in pixels
+  const KNIFE_REACH_MS = 250;     // a knife man reaches his target this long after he lunges
   let hoverCell = null;   // the square under the mouse
   let evDone = 0;         // how many of st.events have been shown
   let busy = false;       // true while the guards' turn plays out
@@ -76,7 +77,11 @@ var Game = (function () {
   // Events are shown once the men have finished walking, so they happen where you can see them
   function pumpEvents() {
     if (!st || Board.moving()) return;
-    while (evDone < st.events.length) playEvent(st.events[evDone++]);
+    // one at a time while something is still happening on the board (a stone in the air, a knife man lunging)
+    while (evDone < st.events.length) {
+      if (performance.now() < holdUntil) return;
+      playEvent(st.events[evDone++]);
+    }
     if (st.over && !st.overShown) {
       st.overShown = true;
       closeMenu();
@@ -90,6 +95,31 @@ var Game = (function () {
     }
   }
 
+  // Wait before the next event until this one has been seen (a stone landing, a knife man reaching his man)
+  let holdUntil = 0;
+  function holdFor(seconds) {
+    holdUntil = performance.now() + seconds * 1000;
+  }
+
+  // A stone flies from the thrower's hand; the clatter, its ring and the dust come when it lands
+  function playStone(e) {
+    Sound.play("whoosh");
+    const flight = Board.throwStone(e.fc, e.fr, e.c, e.r, () => {
+      Board.flash("Clatter", e.c, e.r, "#84c0e2");
+      Sound.play("stone");
+    });
+    // the noise ring and the guards turning wait for it to land
+    holdFor(flight);
+  }
+
+  // The knife man darts at his target; the roll shows as he gets there
+  function playKnife(e, text, color) {
+    Board.lunge(e.fc, e.fr, e.c, e.r);
+    Sound.play("knife");
+    setTimeout(() => Board.flash(text, e.c, e.r, color), KNIFE_REACH_MS);
+    holdFor(0.6);
+  }
+
   // A roll as it floats up over the board
   const rolled = (e, outcome) => `Rolled ${e.roll}, needed ${e.need}+: ${outcome}`;
 
@@ -100,16 +130,18 @@ var Game = (function () {
       case "alert": Board.flash("! Spotted", e.c, e.r, "#e15c44", e.tower); Sound.play("shout"); break;
       case "bark": Board.flash("Woof!", e.c, e.r, "#e15c44"); Sound.play("bark"); break;
       case "alarm": banner("ALARM!", true); Sound.play("alarm"); break;
-      case "knife": Board.flash(rolled(e, e.silent ? "silent kill" : "kill"), e.c, e.r, "#8fc76f"); Sound.play("knife"); break;
+      case "knife": playKnife(e, rolled(e, e.silent ? "silent kill" : "kill"), "#8fc76f"); break;
       case "shot": Sound.play(e.weapon); break;
       case "kill": Board.flash(e.roll ? rolled(e, "down") : "Down", e.c, e.r, "#8fc76f"); break;
-      case "miss": Board.flash(e.need ? rolled(e, "miss") : "Miss", e.c, e.r, "#e9b13c"); Sound.play("miss"); break;
+      case "miss":
+        if (e.knife) { playKnife(e, rolled(e, "he fights you off"), "#e9b13c"); break; }
+        Board.flash(e.need ? rolled(e, "miss") : "Miss", e.c, e.r, "#e9b13c"); Sound.play("miss"); break;
       case "rifle": Board.flash("Bang! " + rolled(e, e.hit ? "hit" : "miss"), e.tc, e.tr, e.hit ? "#e15c44" : "#e9b13c"); Sound.play("rifle"); break;
       case "dead": Board.flash("Killed", e.c, e.r, "#e15c44"); Sound.play("dead"); break;
       case "papers": Board.flash("Papers taken", e.c, e.r, "#e1e4d6"); Board.hidePapersLabel(true); Sound.play("papers"); break;
       case "charge": Board.flash("Charge set", e.c, e.r, "#8fc76f"); Sound.play("charge"); break;
       case "boom": Sound.play("boom"); break;
-      case "stone": Board.flash("Clatter", e.c, e.r, "#84c0e2"); Sound.play("stone"); break;
+      case "stone": playStone(e); break;
       case "lampout": Board.flash(rolled(e, "lamp out"), e.c, e.r, "#8fc76f"); Sound.play("glass"); break;
       case "overwatch": Board.flash("Overwatch", e.c, e.r, "#e9b13c"); Sound.play("watch"); break;
       case "freeze": Board.flash("Frozen", e.c, e.r, "#84c0e2"); break;
@@ -581,6 +613,7 @@ var Game = (function () {
     Board.init($("stage"));
     Board.onClick(onCell);
     Board.onHover(onHover);
+    Board.onThud(() => Sound.play("thud"));
     bindKeys();
     $("endTurn").addEventListener("click", endTurn);
     $("viewTilt").addEventListener("click", () => setTopView(false));

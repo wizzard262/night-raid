@@ -655,7 +655,7 @@ var Rules = (function () {
     if (t.quiet && die >= t.need) {
       killGuard(st, victim);
       say(st, m.name + " rolls " + die + " (needs " + t.need + ") and knifes " + t.name + " from behind. Not a sound.", "good");
-      event(st, { type: "knife", c: victim.c, r: victim.r, silent: true, roll: die, need: t.need });
+      event(st, { type: "knife", c: victim.c, r: victim.r, fc: m.c, fr: m.r, silent: true, roll: die, need: t.need });
       bodiesCheck(st);
       checkEnd(st);
       return { ok: true, killed: true, roll: die };
@@ -663,7 +663,7 @@ var Rules = (function () {
     if (die >= t.need) {
       if (targetId === "dog") killDog(st); else killGuard(st, victim);
       say(st, m.name + " rolls " + die + " and knifes " + t.name + ". A short scuffle.", "good");
-      event(st, { type: "knife", c: victim.c, r: victim.r, silent: false, roll: die, need: t.need });
+      event(st, { type: "knife", c: victim.c, r: victim.r, fc: m.c, fr: m.r, silent: false, roll: die, need: t.need });
       const p = centre(m.c, m.r);
       noise(st, p.x, p.y, D.SCUFFLE, "a scuffle");
       bodiesCheck(st);
@@ -671,7 +671,7 @@ var Rules = (function () {
       return { ok: true, killed: true, roll: die };
     }
     say(st, m.name + " rolls " + die + " (needs " + t.need + "). " + t.name + " fights him off!", "bad");
-    event(st, { type: "miss", c: victim.c, r: victim.r, roll: die, need: t.need });
+    event(st, { type: "miss", c: victim.c, r: victim.r, fc: m.c, fr: m.r, knife: true, roll: die, need: t.need });
     if (targetId === "dog") bark(st, m); else alert(st, victim, m.c, m.r, m.name);
     return { ok: true, killed: false, roll: die };
   }
