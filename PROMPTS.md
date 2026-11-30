@@ -88,3 +88,10 @@ Each of Steve's prompts about the game, in short, and what was done.
 - Steve: can we add binoculars, what would they do? He picked: see the guards' next move
 - **Binoculars** (Ashby's action, on his menu): for the rest of the turn, every guard within 10 squares of where he looked shows a blue ghost: the path he'll walk, where he'll end up, which way he'll face and his sight cone from there. It's worked out by playing the guards' turn on a copy of the game, so it changes as your men move ("if your men stay put")
 - Tests: 38 rule tests pass (2 new, and the random games use them too); screenshots 09
+
+## 13. Odds as percentages, and every roll shown (v9)
+
+- Steve: are there any other dice rolls shown in the game? Can we show percentages on an action in the menu: 50% likely to succeed, 30% of alerting a guard, and so on? Do we see the odds resolved on a dice roll?
+- The menu now gives the odds on every choice: knife (100% from behind, or e.g. 50% kill / 50% he fights you off and shouts), each shot (kill %, else he's alerted, the range, and who else would hear it), the lamp, freeze (spotted % at range, within 2 squares, and 100% right beside him), overwatch (kill %), taking the papers (who would hear the safe door). The move tip says 100% seen / heard / smelled where it's certain
+- Every roll now floats up over the board as it happens: "Rolled 5, needed 4+: kill", for knives, shots, the lamp, overwatch, freeze spotting rolls, and the guards' rifle shots (which weren't shown before); the log has the same numbers
+- Tests: 42 rule tests pass (4 new); screenshots 10

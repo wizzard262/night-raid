@@ -480,6 +480,46 @@ test("binoculars show where the guards near him will go next, without changing t
   assert.deepStrictEqual(Rules.forecast(st), [], "gone next turn");
 });
 
+test("chances read as percentages: 4+ is 50%, 6+ is 17%, a sure thing is 100%", () => {
+  assert.strictEqual(Rules.chance(4), 50);
+  assert.strictEqual(Rules.chance(3), 67);
+  assert.strictEqual(Rules.chance(6), 17);
+  assert.strictEqual(Rules.chance(1), 100);
+  assert.strictEqual(Rules.chance(7), 0);
+});
+
+test("every roll's event says what was rolled and what it needed", () => {
+  const st = game();
+  clearSquad(st, ["A"]);
+  place(st, "A", 6, 9, "sneak");
+  st.forceDice = [2];
+  Rules.shoot(st, "A", "1");
+  const miss = st.events.find(e => e.type === "miss");
+  assert.ok(miss && miss.roll === 2 && miss.need === 4);
+});
+
+test("a guard's rifle shot is logged with its roll", () => {
+  const st = game();
+  clearSquad(st, ["A"]);
+  place(st, "A", 8, 8);
+  st.alarm = true;
+  const g = T.guard(st, "3");
+  g.c = 8; g.r = 7; g.face = 90; g.state = "hunting";
+  st.guards.forEach(x => { if (x !== g) x.state = "dead"; });
+  st.forceDice = [3];
+  Rules.endTurn(st);
+  const shot = st.events.find(e => e.type === "rifle");
+  assert.ok(shot && shot.roll === 3 && shot.need === 5 && !shot.hit);
+  assert.ok(st.log.some(l => /rolls 3 \(needs 5\)/.test(l.text)));
+});
+
+test("who would hear a noise, without changing anything", () => {
+  const st = game();
+  const before = JSON.stringify(st.guards);
+  assert.ok(Rules.hearers(st, 6, 10, 2).includes("Sentry 1"));
+  assert.strictEqual(JSON.stringify(st.guards), before);
+});
+
 // ---- run ----
 const only = process.argv[2] || "";
 let pass = 0, fail = 0;

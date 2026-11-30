@@ -267,6 +267,22 @@ var Rules = (function () {
     noise(st, e.x, e.y, D.SHOUT, "a shout", g);
   }
 
+  // The chance of rolling `need` or more on one die, as a whole percentage (4+ is 50)
+  function chance(need) {
+    const n = Math.max(1, Math.min(7, need));
+    return Math.round((7 - n) / 6 * 100);
+  }
+
+  // Who would hear a sound of `radius` squares from square (c, r)? Changes nothing.
+  function hearers(st, c, r, radius) {
+    const p = centre(c, r);
+    return living(st).filter(g => {
+      let reach = radius + 0.5;
+      if (!los(p, eye(g))) reach /= 2;
+      return dist(p, eye(g)) <= reach;
+    }).map(g => g.name);
+  }
+
   // What a guard would need to roll to spot a frozen man (null: no roll, he simply sees him or not)
   function freezeNeed(st, g, m) {
     if (!m.frozen) return null;
@@ -290,8 +306,9 @@ var Rules = (function () {
     m.frozenRolls[g.id] = seen;
     if (!seen) {
       say(st, g.name + " looks right at " + m.name + ", frozen still, and doesn't see him (rolled " + die + ", needed " + need + ").", "good");
-      event(st, { type: "unseen", c: m.c, r: m.r });
+      event(st, { type: "unseen", c: m.c, r: m.r, roll: die, need });
     } else {
+      event(st, { type: "spotted", c: m.c, r: m.r, roll: die, need });
       say(st, g.name + " rolls " + die + " (needed " + need + "): he makes out " + m.name + " in the dark.", "bad");
     }
     return seen;
@@ -604,7 +621,7 @@ var Rules = (function () {
     if (die >= t.need) {
       if (targetId === "dog") killDog(st); else killGuard(st, victim);
       say(st, m.name + " rolls " + die + " and knifes " + t.name + ". A short scuffle.", "good");
-      event(st, { type: "knife", c: victim.c, r: victim.r, silent: false, roll: die });
+      event(st, { type: "knife", c: victim.c, r: victim.r, silent: false, roll: die, need: t.need });
       const p = centre(m.c, m.r);
       noise(st, p.x, p.y, D.SCUFFLE, "a scuffle");
       bodiesCheck(st);
@@ -612,7 +629,7 @@ var Rules = (function () {
       return { ok: true, killed: true, roll: die };
     }
     say(st, m.name + " rolls " + die + " (needs " + t.need + "). " + t.name + " fights him off!", "bad");
-    event(st, { type: "miss", c: victim.c, r: victim.r, roll: die });
+    event(st, { type: "miss", c: victim.c, r: victim.r, roll: die, need: t.need });
     if (targetId === "dog") bark(st, m); else alert(st, victim, m.c, m.r, m.name);
     return { ok: true, killed: false, roll: die };
   }
@@ -635,14 +652,14 @@ var Rules = (function () {
     if (die >= t.need) {
       if (targetId === "dog") killDog(st); else killGuard(st, victim);
       say(st, m.name + " fires the " + w.name + ": " + die + ", " + t.name + " drops.", "good");
-      event(st, { type: "kill", c: Math.floor(vp.x), r: Math.floor(vp.y) });
+      event(st, { type: "kill", c: Math.floor(vp.x), r: Math.floor(vp.y), roll: die, need: t.need });
       noise(st, p.x, p.y, w.noise, "a muffled shot");
       bodiesCheck(st);
       checkEnd(st);
       return { ok: true, killed: true, roll: die };
     }
     say(st, m.name + " fires the " + w.name + ": " + die + " (needs " + t.need + "). Missed!", "bad");
-    event(st, { type: "miss", c: Math.floor(vp.x), r: Math.floor(vp.y), roll: die });
+    event(st, { type: "miss", c: Math.floor(vp.x), r: Math.floor(vp.y), roll: die, need: t.need });
     if (targetId === "dog") bark(st, m); else alert(st, victim, m.c, m.r, m.name + " shooting at him");
     noise(st, p.x, p.y, w.noise, "a muffled shot");
     return { ok: true, killed: false, roll: die };
@@ -657,13 +674,13 @@ var Rules = (function () {
     event(st, { type: "shot", weapon: m.weapon, c: m.c, r: m.r, tc: lc, tr: lr });
     if (die < t.need) {
       say(st, m.name + " fires at the lamp: " + die + " (needs " + t.need + "). Missed.", "bad");
-      event(st, { type: "miss", c: lc, r: lr, roll: die });
+      event(st, { type: "miss", c: lc, r: lr, roll: die, need: t.need });
       noise(st, p.x, p.y, w.noise, "a muffled shot");
       return { ok: true, killed: false, roll: die };
     }
     st.lampOn = false;
     say(st, m.name + " shoots out the lamp: " + die + ". The yard goes dark.", "good");
-    event(st, { type: "lampout", c: lc, r: lr });
+    event(st, { type: "lampout", c: lc, r: lr, roll: die, need: t.need });
     noise(st, D.lamp.x, D.lamp.y, D.LAMP_NOISE, "breaking glass");
     noise(st, p.x, p.y, w.noise, "a muffled shot");
     // anyone watching the lamp sees it go out
@@ -764,10 +781,10 @@ var Rules = (function () {
       if (die >= need) {
         killGuard(st, g);
         say(st, m.name + " fires from overwatch: " + die + ", " + g.name + " drops.", "good");
-        event(st, { type: "kill", c: g.c, r: g.r });
+        event(st, { type: "kill", c: g.c, r: g.r, roll: die, need });
       } else {
         say(st, m.name + " fires from overwatch: " + die + " (needs " + need + "). Missed!", "bad");
-        event(st, { type: "miss", c: g.c, r: g.r, roll: die });
+        event(st, { type: "miss", c: g.c, r: g.r, roll: die, need });
         alert(st, g, m.c, m.r, m.name + " shooting at him");
       }
       noise(st, p.x, p.y, w.noise, "a muffled shot");
@@ -943,9 +960,12 @@ var Rules = (function () {
 
   function enemyFire(st, g, m) {
     const die = roll(st);
-    event(st, { type: "rifle", c: g.tower ? D.tower[0][0] : g.c, r: g.tower ? D.tower[0][1] : g.r, tc: m.c, tr: m.r });
-    if (die >= D.ENEMY_HIT) killCommando(st, m, g.name);
-    else say(st, g.name + " fires at " + m.name + " and misses.", "warn");
+    const hit = die >= D.ENEMY_HIT;
+    event(st, { type: "rifle", c: g.tower ? D.tower[0][0] : g.c, r: g.tower ? D.tower[0][1] : g.r, tc: m.c, tr: m.r, roll: die, need: D.ENEMY_HIT, hit });
+    if (hit) {
+      say(st, g.name + " fires at " + m.name + ": rolls " + die + " (needs " + D.ENEMY_HIT + ").", "bad");
+      killCommando(st, m, g.name);
+    } else say(st, g.name + " fires at " + m.name + ": rolls " + die + " (needs " + D.ENEMY_HIT + "). Missed.", "warn");
   }
 
   // Once the alarm is up: who can this guard see now? Each becomes a lead for the hunt
@@ -1172,7 +1192,7 @@ var Rules = (function () {
   return {
     D, key, newGame, reachable, pathFrom, previewMove, setPace, moveCommando, actions,
     knife, shoot, takePapers, setCharge, drag, drop, endTurn,
-    throwStone, stoneCells, previewStone, overwatch, dawnLight, clock, freeze, freezeNeed, binoculars, forecast,
+    throwStone, stoneCells, previewStone, overwatch, dawnLight, clock, freeze, freezeNeed, binoculars, forecast, chance, hearers,
     canSee, inBeam, inLamp, isLit, blocksSight, blocksMove, isOutside, eye, alertLevel,
     angleTo, centre,
     _test: { alert, lookAround, bodiesCheck, noise, guard, man }

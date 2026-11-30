@@ -1,7 +1,7 @@
 // Night Raid: start-up, the bottom bar, the menu on a man, clicks, keys and the turn flow.
 // Layout (Steve, 2026-11-30, like Hedgerow): the board fills the screen, the bars are along the bottom,
 // and every order is on a menu that pops up beside the man you click.
-const VERSION = 8;
+const VERSION = 9;
 
 var Game = (function () {
   const D = DATA;
@@ -85,6 +85,9 @@ var Game = (function () {
     }
   }
 
+  // A roll as it floats up over the board
+  const rolled = (e, outcome) => `Rolled ${e.roll}, needed ${e.need}+: ${outcome}`;
+
   function playEvent(e) {
     switch (e.type) {
       case "noise": Board.ripple(e.x, e.y, e.radius); break;
@@ -92,21 +95,22 @@ var Game = (function () {
       case "alert": Board.flash("! Spotted", e.c, e.r, "#e15c44", e.tower); Sound.play("shout"); break;
       case "bark": Board.flash("Woof!", e.c, e.r, "#e15c44"); Sound.play("bark"); break;
       case "alarm": banner("ALARM!", true); Sound.play("alarm"); break;
-      case "knife": Board.flash(e.silent ? "Silent kill" : "Kill (" + e.roll + ")", e.c, e.r, "#8fc76f"); Sound.play("knife"); break;
+      case "knife": Board.flash(e.silent ? "Silent kill (sure)" : rolled(e, "kill"), e.c, e.r, "#8fc76f"); Sound.play("knife"); break;
       case "shot": Sound.play(e.weapon); break;
-      case "kill": Board.flash("Down", e.c, e.r, "#8fc76f"); break;
-      case "miss": Board.flash("Miss (" + e.roll + ")", e.c, e.r, "#e9b13c"); Sound.play("miss"); break;
-      case "rifle": Board.flash("Bang!", e.c, e.r, "#e15c44"); Sound.play("rifle"); break;
+      case "kill": Board.flash(e.roll ? rolled(e, "down") : "Down", e.c, e.r, "#8fc76f"); break;
+      case "miss": Board.flash(e.need ? rolled(e, "miss") : "Miss", e.c, e.r, "#e9b13c"); Sound.play("miss"); break;
+      case "rifle": Board.flash("Bang! " + rolled(e, e.hit ? "hit" : "miss"), e.tc, e.tr, e.hit ? "#e15c44" : "#e9b13c"); Sound.play("rifle"); break;
       case "dead": Board.flash("Killed", e.c, e.r, "#e15c44"); Sound.play("dead"); break;
       case "papers": Board.flash("Papers taken", e.c, e.r, "#e1e4d6"); Board.hidePapersLabel(true); Sound.play("papers"); break;
       case "charge": Board.flash("Charge set", e.c, e.r, "#8fc76f"); Sound.play("charge"); break;
       case "boom": Sound.play("boom"); break;
       case "stone": Board.flash("Clatter", e.c, e.r, "#84c0e2"); Sound.play("stone"); break;
-      case "lampout": Board.flash("Lamp out", e.c, e.r, "#8fc76f"); Sound.play("glass"); break;
+      case "lampout": Board.flash(rolled(e, "lamp out"), e.c, e.r, "#8fc76f"); Sound.play("glass"); break;
       case "overwatch": Board.flash("Overwatch", e.c, e.r, "#e9b13c"); Sound.play("watch"); break;
       case "freeze": Board.flash("Frozen", e.c, e.r, "#84c0e2"); break;
       case "binoculars": Board.flash("Watching the camp", e.c, e.r, "#84c0e2"); break;
-      case "unseen": Board.flash("Unseen", e.c, e.r, "#8fc76f"); Sound.play("suspicious"); break;
+      case "unseen": Board.flash("Guard " + rolled(e, "unseen"), e.c, e.r, "#8fc76f"); Sound.play("suspicious"); break;
+      case "spotted": Board.flash("Guard " + rolled(e, "spotted"), e.c, e.r, "#e15c44"); break;
     }
   }
 
@@ -214,7 +218,7 @@ var Game = (function () {
       const list = mode === "knife" ? a.knife : a.shoot;
       parts.push(`<div class="mnote">${mode === "knife" ? "Knife who?" : "Fire the " + w.name + " at:"}</div>`);
       list.forEach(t => {
-        const odds = t.sure ? "from behind: sure, silent" : `needs ${t.need}+` + (t.range !== undefined ? ` · ${t.range} sq` : "");
+        const odds = oddsText(m, t, mode);
         parts.push(`<button type="button" class="target" data-t="${t.id}"><b>${cap(t.name)}</b><span>${odds}</span></button>`);
       });
       parts.push('<button type="button" data-act="cancel"><b>Cancel</b><span>Esc</span></button>');
@@ -231,13 +235,18 @@ var Game = (function () {
       }
       // actions he can take here
       const acts = [];
-      if (a.knife.length) acts.push(["knife", "🗡️ Knife", a.knife.length === 1 ? cap(a.knife[0].name) + (a.knife[0].sure ? ": sure, silent" : ": " + a.knife[0].need + "+") : a.knife.length + " in reach"]);
-      if (a.shoot.length) acts.push(["shoot", "🎯 " + w.name, a.shoot.length + " in range"]);
+      if (a.knife.length) acts.push(["knife", "🗡️ Knife", a.knife.length === 1 ? cap(a.knife[0].name) + ": " + oddsText(m, a.knife[0], "knife") : a.knife.length + " in reach: pick one"]);
+      if (a.shoot.length) acts.push(["shoot", "🎯 " + w.name, a.shoot.length === 1 ? cap(a.shoot[0].name) + ": " + oddsText(m, a.shoot[0], "shoot") : a.shoot.length + " in range: pick one"]);
       if (a.binoculars) acts.push(["binoculars", "🔭 Binoculars", "see where the guards within " + D.BINOCULAR_RANGE + " squares will go next"]);
-      if (a.freeze) acts.push(["freeze", "✋ Freeze", "his whole turn: a guard who'd see him rolls " + Math.max(2, D.FREEZE_SPOT + (m.pace === "crawl" ? 1 : 0)) + "+ to spot him (easier close up or lit)"]);
-      if (a.overwatch) acts.push(["overwatch", "👁️ Overwatch", "shoots the first guard who steps into view"]);
+      if (a.freeze) {
+        // a guard 3 or more squares off: the base chance; closer is worse, right beside him is certain
+        let need = D.FREEZE_SPOT + (m.pace === "crawl" ? 1 : 0) - (Rules.isLit(st, m.c, m.r) ? 1 : 0);
+        need = Math.max(2, Math.min(6, need));
+        acts.push(["freeze", "✋ Freeze", `his whole turn. A guard who looks his way: ${Rules.chance(need)}% to spot him, ${Rules.chance(need - 2)}% within 2 squares, 100% right beside him`]);
+      }
+      if (a.overwatch) acts.push(["overwatch", "👁️ Overwatch", `shoots the first guard who steps into view: ${Rules.chance(w.hit)}% to kill` + (w.farHit ? ` (${Rules.chance(w.farHit)}% beyond ${w.farFrom} squares)` : "") + `; a miss alerts him`]);
       if (a.stone) acts.push(["stone", "🪨 Throw a stone", "lures guards to where it lands"]);
-      if (a.papers) acts.push(["papers", "📄 Take the papers", "noise 1"]);
+      if (a.papers) acts.push(["papers", "📄 Take the papers", heardText(m, D.PAPERS_NOISE, "the safe door")]);
       if (a.charge) acts.push(["charge", "💣 Set the charge", "goes off when you're clear"]);
       if (a.drag) acts.push(["drag", "Drag the body", "crawl only"]);
       if (a.drop) acts.push(["drop", "Drop the body", ""]);
@@ -255,6 +264,30 @@ var Game = (function () {
     menu.querySelectorAll("[data-t]").forEach(b => b.addEventListener("click", ev => { ev.stopPropagation(); strike(b.dataset.t); }));
     menu.hidden = false;
     placeMenu(m);
+  }
+
+  // Odds for a knife or a shot at a target: the chance it works, what a failure means, who would hear it
+  function oddsText(m, t, kind) {
+    if (kind === "knife") {
+      if (t.sure) return "100% silent kill (from behind)";
+      const p = Rules.chance(t.need);
+      return `${p}% kill (needs ${t.need}+), ${100 - p}% he fights you off and shouts` + heardSuffix(m, D.SCUFFLE, t.name);
+    }
+    const w = D.weapons[m.weapon];
+    const p = Rules.chance(t.need);
+    if (t.lamp) return `${p}% to put it out (needs ${t.need}+), ${t.range} square${t.range === 1 ? "" : "s"}` + heardSuffix(m, w.noise);
+    return `${p}% kill (needs ${t.need}+), ${100 - p}% he's alerted; ${t.range} square${t.range === 1 ? "" : "s"}` + heardSuffix(m, w.noise, t.name);
+  }
+
+  // " · heard by Sentry 2" for a noise made where the man stands, or nothing
+  function heardSuffix(m, radius, except) {
+    const who = Rules.hearers(st, m.c, m.r, radius).filter(n => n !== except);
+    return who.length ? ` · heard by ${who.join(", ")}` : "";
+  }
+
+  function heardText(m, radius, what) {
+    const who = Rules.hearers(st, m.c, m.r, radius);
+    return who.length ? `${what}: heard by ${who.join(", ")}` : `${what}: nobody near enough to hear`;
   }
 
   // Put the menu just to the side of the man, kept on the board
@@ -316,9 +349,9 @@ var Game = (function () {
         opts.danger = p.seen.length > 0 || p.smelled;
         const pace = D.paces[m.dragging ? "crawl" : m.pace];
         const bits = [`<b>${m.name}: ${pace.label.toLowerCase()} ${p.steps} square${p.steps === 1 ? "" : "s"}.</b>`];
-        if (p.seen.length) bits.push(`<span class="bad">Seen by ${p.seen.join(", ")}!</span>`);
-        if (p.smelled) bits.push('<span class="bad">The dog will smell you.</span>');
-        if (p.heard.length) bits.push(`<span class="warn">Heard by ${p.heard.join(", ")}: he'll turn round to look.</span>`);
+        if (p.seen.length) bits.push(`<span class="bad">100% seen by ${p.seen.join(", ")}!</span>`);
+        if (p.smelled) bits.push('<span class="bad">100%: the dog will smell you.</span>');
+        if (p.heard.length) bits.push(`<span class="warn">100% heard by ${p.heard.join(", ")}: he'll turn round to look, and may see you.</span>`);
         if (p.lit) bits.push('<span class="warn">That square is lit.</span>');
         if (p.outside) bits.push("Outside the wire.");
         if (!p.seen.length && !p.heard.length && !p.smelled) bits.push('<span class="good">Nobody should notice.</span>');
