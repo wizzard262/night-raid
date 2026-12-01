@@ -755,16 +755,51 @@ test("clicking a square walks there at that square's pace; the hover preview cha
 });
 
 // ---- Dragging (v22: why you sometimes can't) ----
-test("dragging: only before he moves; once he has moved the menu says next turn", () => {
+// Doyle beside a body, nobody else about
+function besideBody() {
   const st = game();
   clearSquad(st, ["D"]);
   place(st, "D", 3, 11, "crawl");
-  st.bodies.push({ id: "b9", c: 4, r: 11, kind: "guard" });
-  assert.strictEqual(Rules.actions(st, "D").drag, "b9", "beside the body, not yet moved: he can drag it");
-  T.man(st, "D").moved = true;
+  st.bodies.push({ id: "b9", c: 4, r: 11, kind: "guard", path: [], moveSeq: 0 });
+  return st;
+}
+
+test("dragging: before he moves it's free, and he can still act", () => {
+  const st = besideBody();
+  assert.strictEqual(Rules.actions(st, "D").drag, "b9");
+  assert.strictEqual(Rules.actions(st, "D").dragForAction, false);
+  assert.ok(Rules.drag(st, "D"));
+  const d = T.man(st, "D");
+  assert.ok(!d.acted && !d.moved, "still his move and his action");
+});
+
+test("dragging: after moving it takes his action and gives a second move, crawling", () => {
+  const st = besideBody();
+  const d = T.man(st, "D");
+  d.moved = true;
   const a = Rules.actions(st, "D");
-  assert.strictEqual(a.drag, null, "he has moved: not this turn");
-  assert.strictEqual(a.dragLater, "b9", "the menu tells him why");
+  assert.strictEqual(a.drag, "b9", "he can still take hold");
+  assert.strictEqual(a.dragForAction, true);
+  assert.ok(Rules.drag(st, "D"));
+  assert.ok(d.acted, "it was his action");
+  assert.ok(!d.moved, "he can move again");
+  assert.strictEqual(d.dragging, "b9");
+  // only crawl squares, and the body comes along
+  const spots = [...Rules.reachByPace(st, d).values()];
+  assert.ok(spots.length && spots.every(s => s.pace === "crawl"), "crawl only");
+  assert.ok(Rules.moveAt(st, "D", 1, 11).ok !== false);
+  assert.ok(d.moved && d.acted, "then he's done");
+  assert.strictEqual(Rules.isDone(d), true);
+});
+
+test("dragging: moved and acted, the menu says next turn", () => {
+  const st = besideBody();
+  const d = T.man(st, "D");
+  d.moved = true;
+  d.acted = true;
+  const a = Rules.actions(st, "D");
+  assert.strictEqual(a.drag, null);
+  assert.strictEqual(a.dragLater, "b9");
 });
 
 // ---- Walking straight (Steve, v22: no zig-zag unless something is in the way) ----

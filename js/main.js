@@ -1,7 +1,7 @@
 // Night Raid: start-up, the bottom bar, the menu on a man, clicks, keys and the turn flow.
 // Layout (Steve, 2026-11-30, v20): everything but the board is in a column down the left; the board fills the rest,
 // and every order is on a menu in the top left corner, with a thin pointer to the man you click.
-const VERSION = 22;
+const VERSION = 23;
 
 var Game = (function () {
   const D = DATA;
@@ -461,9 +461,10 @@ var Game = (function () {
       if (a.stone) acts.push(["stone", "🪨 Throw a stone", "lures guards to where it lands"]);
       if (a.papers) acts.push(["papers", "📄 Take the papers", heardText(m, D.PAPERS_NOISE, "the safe door")]);
       if (a.charge) acts.push(["charge", "💣 Set the charge", "goes off when you're clear"]);
-      if (a.drag) acts.push(["drag", "Drag the body", "crawl only"]);
-      // beside a body but he has already moved: he takes hold before he moves, so next turn
-      if (a.dragLater) parts.push('<div class="mnote">Beside a body: he can drag it next turn. Take hold of it before he moves</div>');
+      // after moving, dragging is his action and gives him a second move, crawling (Steve, v22)
+      if (a.drag) acts.push(["drag", "Drag the body", a.dragForAction ? "instead of acting: crawl again, pulling it" : "crawl only"]);
+      // beside a body but he has moved and acted: next turn
+      if (a.dragLater) parts.push('<div class="mnote">Beside a body: he can drag it next turn</div>');
       if (a.drop) acts.push(["drop", "Drop the body", ""]);
       acts.forEach(([id, label, note]) => parts.push(`<button type="button" data-act="${id}"><b>${label}</b><span>${note}</span></button>`));
       if (!acts.length && m.moved) parts.push('<div class="mnote">' + (m.acted ? "Nothing more this turn" : "Nothing to do here") + "</div>");

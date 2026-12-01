@@ -219,3 +219,11 @@ Each of Steve's prompts about the game, in short, and what was done.
 - **Walking straight**: of all the shortest ways to a square, he now takes the one closest to the straight line, so he only steps aside to get round something (a man, a guard, a hut). The guards walk the same way (`straightest` in rules.js)
 - Assumed: hovering the board no longer changes the card (Steve said click); the card's picture camera was moved back a little so a standing guard's helmet fits
 - Tests: 68 rule tests (8 new: done, dragging, walking straight), 9 pointer tests and 7 new kit tests (`tests/kit.test.js`) pass; screenshots 23 (23-poses: every pose and weapon; 23-guard-clicked; 23-doyle-done; 23-body-on-back)
+
+## 27. Grab a body after moving (v23)
+
+- Steve (asked whether a man should grab a body after moving): if we moved, instead of binoculars or shoot he can drag, so he gets a second move, crawl distance only
+- Before he moves: taking hold of a body is free, as before (he can still act)
+- After he has moved, if he hasn't acted: **Drag the body** takes his action and gives him a second move, crawling, pulling the body (`dragForAction` in `Rules.actions`; `Rules.drag`)
+- Moved and acted: his orders say he can drag it next turn
+- Tests: 70 rule tests (dragging tests rewritten), 9 pointer and 7 kit tests pass; screenshots 24

@@ -735,9 +735,12 @@ var Rules = (function () {
       shoot: act ? shootTargets(st, m) : [],
       papers: act && ((atDoor && st.papers.where === "safe") || onPapers),
       charge: act && m.charge && byDish && !st.charge,
-      drag: !m.dragging && !m.moved && body ? body.id : null,
-      // a body beside him that he can't take hold of because he has already moved (v22: the menu says why)
-      dragLater: !m.dragging && m.moved && body ? body.id : null,
+      // take hold of a body: free before he moves; once he has moved it takes his action instead,
+      // and gives him a second move, crawling with it (Steve, v22)
+      drag: !m.dragging && body && (!m.moved || act) ? body.id : null,
+      dragForAction: !m.dragging && !!body && m.moved && act,
+      // a body beside him but he has moved and acted: next turn (the menu says why)
+      dragLater: !m.dragging && m.moved && !act && body ? body.id : null,
       drop: !!m.dragging,
       stone: act,
       overwatch: act && !!m.weapon,
@@ -1003,6 +1006,13 @@ var Rules = (function () {
     if (!a.drag) return false;
     m.dragging = a.drag;
     m.pace = "crawl";
+    // after moving: it's his action, and he gets a second move, a crawl with the body (Steve, v22)
+    if (a.dragForAction) {
+      m.acted = true;
+      m.moved = false;
+      say(st, m.name + " takes hold of a body instead of acting, and can crawl with it.", "info");
+      return true;
+    }
     say(st, m.name + " takes hold of a body. He can only crawl with it.", "info");
     return true;
   }
