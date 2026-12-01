@@ -1,7 +1,7 @@
 // Night Raid: start-up, the bottom bar, the menu on a man, clicks, keys and the turn flow.
 // Layout (Steve, 2026-11-30, v20): everything but the board is in a column down the left; the board fills the rest,
 // and every order is on a menu in the top left corner, with a thin pointer to the man you click.
-const VERSION = 25;
+const VERSION = 26;
 
 var Game = (function () {
   const D = DATA;
@@ -987,6 +987,13 @@ var Game = (function () {
     Board.onClick(onCell);
     Board.onHover(onHover);
     Board.onThud(() => Sound.play("thud"));
+    // his footsteps as he walks: quiet crawling, medium sneaking, loud running (Steve, v26)
+    Board.onStep(id => {
+      const m = man(id);
+      if (!m) return;
+      const pace = m.dragging ? "crawl" : m.pace;
+      Sound.play({ crawl: "stepCrawl", sneak: "stepSneak", run: "stepRun" }[pace] || "stepSneak");
+    });
     bindKeys();
     $("endTurn").addEventListener("click", endTurn);
     $("viewTilt").addEventListener("click", () => setTopView(false));

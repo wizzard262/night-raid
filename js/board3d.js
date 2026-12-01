@@ -20,7 +20,7 @@ var Board = (function () {
   };
 
   let renderer, scene, camera, stage, spot;
-  const handlers = { click: null, hover: null, turn: null, thud: null };
+  const handlers = { click: null, hover: null, turn: null, thud: null, step: null };
   let lastState = null;
 
   // =====================================================================
@@ -407,7 +407,7 @@ var Board = (function () {
 
   function makeEnt(id, fig, c, r, face, seq) {
     scene.add(fig);
-    const e = { fig, seq, queue: [], goal: { x: wx(c), z: wz(r) }, face: face, tag: null, icon: null, iconKind: null };
+    const e = { id, fig, seq, queue: [], goal: { x: wx(c), z: wz(r) }, face: face, tag: null, icon: null, iconKind: null };
     fig.position.set(wx(c), 0, wz(r));
     fig.rotation.y = faceToY(face);
     ents[id] = e;
@@ -1155,7 +1155,11 @@ var Board = (function () {
         const dx = q.x - p.x, dz = q.z - p.z;
         const d = Math.hypot(dx, dz);
         const step = SPEED * dt * (still ? 3 : 1);
-        if (d <= step) { p.x = q.x; p.z = q.z; e.queue.shift(); }
+        if (d <= step) {
+          p.x = q.x; p.z = q.z; e.queue.shift();
+          // one of our men reaches a square: the page plays his footstep (Steve, v26)
+          if (e.id.charAt(0) === "m" && handlers.step) handlers.step(e.id.slice(1));
+        }
         else { p.x += dx / d * step; p.z += dz / d * step; }
         if (d > 0.001) e.fig.rotation.y = Math.atan2(dx, dz);
       } else {
@@ -1314,6 +1318,7 @@ var Board = (function () {
   return {
     init, sync, setOverlay, flash, ripple, setView, isTop, moving, resize, hidePapersLabel, screenPos, throwStone, lunge, speak, muzzle, portrait, bounce,
     onThud: fn => { handlers.thud = fn; },
+    onStep: fn => { handlers.step = fn; },
     onTurn: fn => { handlers.turn = fn; },
     onClick: fn => { handlers.click = fn; },
     onHover: fn => { handlers.hover = fn; }

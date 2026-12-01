@@ -132,7 +132,29 @@ var Sound = (function () {
     noiseBurst(0.03, 2300, 4, 0.3, "bandpass", when + 0.18);
   }
 
+  // A little wobble, so no two footsteps sound the same
+  const vary = (x, by) => x * (1 - by + Math.random() * by * 2);
+
   const sounds = {
+    // our men's footsteps, one a square as he goes (Steve, v26): you hear how loud each pace is
+    // crawl: quiet, a soft rustle of cloth through the grass
+    stepCrawl: () => {
+      noiseBurst(vary(0.22, 0.2), vary(1600, 0.25), 0.6, vary(0.05, 0.2), "bandpass");
+      noiseBurst(vary(0.16, 0.2), vary(900, 0.25), 0.8, vary(0.035, 0.2), "bandpass", 0.1);
+    },
+    // sneak: medium, a soft footfall and a light crunch
+    stepSneak: () => {
+      noiseBurst(vary(0.08, 0.2), vary(420, 0.2), 1, vary(0.2, 0.15), "lowpass");
+      noiseBurst(vary(0.05, 0.2), vary(2400, 0.25), 1.2, vary(0.06, 0.2), "bandpass", 0.01);
+    },
+    // run: loud, two boots a square, a thump and a crunch of gravel each
+    stepRun: () => {
+      [0, 0.11].forEach(when => {
+        noiseBurst(vary(0.09, 0.15), vary(320, 0.2), 0.9, vary(0.5, 0.1), "lowpass", when);
+        tone(vary(120, 0.1), 55, 0.08, vary(0.28, 0.1), "sine", when);
+        noiseBurst(vary(0.07, 0.2), vary(3000, 0.2), 1.1, vary(0.2, 0.15), "bandpass", when + 0.01);
+      });
+    },
     // picking a man or a guard: Hedgerow's pick-up sound (Steve, v22); a little click until it has decoded
     select: () => { if (!playRecording("select", 0.8, 1)) tone(700, 900, 0.05, 0.15, "triangle"); },
     // a quick scuffle of cloth and boots, then the blow

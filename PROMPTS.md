@@ -252,3 +252,14 @@ Each of Steve's prompts about the game, in short, and what was done.
 - **The lamp's pool** is brighter, with a ring where the light stops; **the searchlight's beam** is a little stronger
 - **Drawn on top**: the light and the cones are now drawn over the move squares (`LAYER` in board3d.js), and the move squares are a little fainter, so even with a man picked you can see them
 - Tests: 75 rule, 9 pointer and 7 kit tests pass; checked in the browser (clicking off hides them, a click on a hidden square doesn't walk, clicking him brings them back); screenshots 26 (26-squares-showing, 26-clicked-off)
+
+## 30. Hear our men move (v26)
+
+- Steve: can we hear our character move, either quiet, medium or loud if crawl, sneak or run
+- Each of our men now makes a footstep sound for every square he walks onto, made in code (`stepCrawl`, `stepSneak`, `stepRun` in sound.js; the board calls `Board.onStep` as he reaches each square):
+  - **Crawl**: quiet, a soft rustle of cloth through the grass (also when dragging a body)
+  - **Sneak**: medium, a soft footfall and a light crunch
+  - **Run**: loud, two boots a square, each a thump and a crunch of gravel
+- Each step wobbles a little in pitch and loudness so they don't sound the same
+- Assumed: only our men (the guards walk quietly as before)
+- Tests: 75 rule, 9 pointer and 7 kit tests pass; checked in the browser that a crawl of 2 plays 2 rustles, a sneak of 3 plays 3 footfalls, a run of 7 plays 7 running steps; screenshots 27
