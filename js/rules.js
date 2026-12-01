@@ -112,6 +112,7 @@ var Rules = (function () {
       tick: 0,
       rand: makeRng(seed === undefined ? Date.now() : seed),
       forceDice: [],
+      forcePct: [],      // tests: the next kill rolls (1-100)
       beam: D.searchlight.start,
       beamDir: 1,
       reinforced: 0,
@@ -153,6 +154,35 @@ var Rules = (function () {
     if (st.forceDice.length) return st.forceDice.shift();
     return 1 + Math.floor(st.rand() * 6);
   }
+
+  // A kill roll: 1-100, it works on the chance or less (Steve, v24)
+  function rollPct(st) {
+    if (st.forcePct && st.forcePct.length) return st.forcePct.shift();
+    return 1 + Math.floor(st.rand() * 100);
+  }
+
+  // The chance (%) to kill from `d` squares away: `close` one square off, `drop` less each square further,
+  // never above PCT_MAX or below PCT_MIN
+  function killChance(close, drop, d) {
+    const squares = Math.max(1, Math.round(d));
+    const pct = close - drop * (squares - 1);
+    return Math.max(D.PCT_MIN, Math.min(D.PCT_MAX, pct));
+  }
+
+  // A silenced weapon's chance from `d` squares away
+  const weaponChance = (w, d) => killChance(w.close, w.drop, d);
+
+  // A knife's chance: from behind (silent) or from the front, plus the man's knife skill
+  function knifeChance(m, behind) {
+    const base = behind ? D.KNIFE_BEHIND : D.KNIFE_FRONT;
+    return killChance(base + (m.knife || 0) * D.KNIFE_SKILL, 0, 1);
+  }
+
+  // A guard's rifle shot at a man `d` squares away
+  const rifleChance = d => killChance(D.ENEMY_CLOSE, D.ENEMY_DROP, d);
+
+  // How a kill roll reads in the log: "37 (needs 75 or less)"
+  const pctText = (die, pct) => die + " (needs " + pct + " or less)";
 
   // Is a square taken by somebody (other than `ignore`)?
   function occupied(st, c, r, ignore) {
@@ -678,18 +708,18 @@ var Rules = (function () {
   // Every roll can fail: a 1 always does (Steve, 2026-11-30)
   const needOf = n => Math.max(2, Math.min(6, n));
 
-  // Who a man could knife from where he stands. From behind a guard who isn't alerted: silent, 2+ (a 1 fails and
-  // he struggles); otherwise 4+ (Doyle 3+)
+  // Who a man could knife from where he stands, and his chance (%). From behind a guard who isn't alerted: silent,
+  // 95% (a miss and he struggles); otherwise 75% (Doyle 85%). Always better than the Welrod (Steve, v24)
   function knifeTargets(st, m) {
     const list = [];
-    const front = needOf(D.KNIFE_FRONT - (m.knife || 0));
+    const front = knifeChance(m, false);
     living(st).forEach(g => {
       if (g.tower || cheb(g, m) > 1) return;
       const behind = angDiff(angleTo(eye(g), centre(m.c, m.r)), g.face) > D.SIGHT_HALF;
       const quiet = behind && g.state !== "alerted" && !st.alarm;
-      list.push({ id: g.id, name: g.name, quiet, need: quiet ? needOf(D.KNIFE_BEHIND - (m.knife || 0)) : front, behind });
+      list.push({ id: g.id, name: g.name, quiet, pct: quiet ? knifeChance(m, true) : front, behind });
     });
-    if (st.dog.alive && cheb(st.dog, m) <= 1) list.push({ id: "dog", name: "the dog", quiet: false, need: front, behind: false });
+    if (st.dog.alive && cheb(st.dog, m) <= 1) list.push({ id: "dog", name: "the dog", quiet: false, pct: front, behind: false });
     return list;
   }
 
@@ -702,19 +732,18 @@ var Rules = (function () {
     living(st).forEach(g => {
       const d = dist(from, eye(g));
       if (d > w.range + 0.5 || !los(from, eye(g))) return;
-      const need = needOf((w.farFrom && d > w.farFrom + 0.5) ? w.farHit : w.hit);
-      list.push({ id: g.id, name: g.name, need, range: Math.round(d) });
+      list.push({ id: g.id, name: g.name, pct: weaponChance(w, d), range: Math.round(d) });
     });
     if (st.dog.alive) {
       const p = centre(st.dog.c, st.dog.r);
       const d = dist(from, p);
-      if (d <= w.range + 0.5 && los(from, p)) list.push({ id: "dog", name: "the dog", need: w.hit, range: Math.round(d) });
+      if (d <= w.range + 0.5 && los(from, p)) list.push({ id: "dog", name: "the dog", pct: weaponChance(w, d), range: Math.round(d) });
     }
     // the lamp: shoot it out and the yard goes dark
     if (st.lampOn) {
       const lp = { x: D.lamp.x, y: D.lamp.y };
       const d = dist(from, lp);
-      if (d <= w.range + 0.5 && los(from, lp)) list.push({ id: "lamp", name: "the lamp", need: w.hit, range: Math.round(d), lamp: true });
+      if (d <= w.range + 0.5 && los(from, lp)) list.push({ id: "lamp", name: "the lamp", pct: weaponChance(w, d), range: Math.round(d), lamp: true });
     }
     return list;
   }
@@ -782,19 +811,19 @@ var Rules = (function () {
     m.acted = true;
     const victim = targetId === "dog" ? st.dog : guard(st, targetId);
     m.face = angleTo(centre(m.c, m.r), centre(victim.c, victim.r));
-    const die = roll(st);
-    if (t.quiet && die >= t.need) {
+    const die = rollPct(st);
+    if (t.quiet && die <= t.pct) {
       killGuard(st, victim);
-      say(st, m.name + " rolls " + die + " (needs " + t.need + ") and knifes " + t.name + " from behind. Not a sound.", "good");
-      event(st, { type: "knife", c: victim.c, r: victim.r, fc: m.c, fr: m.r, silent: true, roll: die, need: t.need });
+      say(st, m.name + " rolls " + pctText(die, t.pct) + " and knifes " + t.name + " from behind. Not a sound.", "good");
+      event(st, { type: "knife", c: victim.c, r: victim.r, fc: m.c, fr: m.r, silent: true, roll: die, pct: t.pct });
       bodiesCheck(st);
       checkEnd(st);
       return { ok: true, killed: true, roll: die };
     }
-    if (die >= t.need) {
+    if (die <= t.pct) {
       if (targetId === "dog") killDog(st); else killGuard(st, victim);
-      say(st, m.name + " rolls " + die + " and knifes " + t.name + ". A short scuffle.", "good");
-      event(st, { type: "knife", c: victim.c, r: victim.r, fc: m.c, fr: m.r, silent: false, roll: die, need: t.need });
+      say(st, m.name + " rolls " + pctText(die, t.pct) + " and knifes " + t.name + ". A short scuffle.", "good");
+      event(st, { type: "knife", c: victim.c, r: victim.r, fc: m.c, fr: m.r, silent: false, roll: die, pct: t.pct });
       checkpoint(st);
       const p = centre(m.c, m.r);
       noise(st, p.x, p.y, D.SCUFFLE, "a scuffle");
@@ -802,8 +831,8 @@ var Rules = (function () {
       checkEnd(st);
       return { ok: true, killed: true, roll: die };
     }
-    say(st, m.name + " rolls " + die + " (needs " + t.need + "). " + t.name + " fights him off!", "bad");
-    event(st, { type: "miss", c: victim.c, r: victim.r, fc: m.c, fr: m.r, knife: true, roll: die, need: t.need });
+    say(st, m.name + " rolls " + pctText(die, t.pct) + ". " + t.name + " fights him off!", "bad");
+    event(st, { type: "miss", c: victim.c, r: victim.r, fc: m.c, fr: m.r, knife: true, roll: die, pct: t.pct });
     checkpoint(st);
     if (targetId === "dog") bark(st, m); else alert(st, victim, m.c, m.r, m.name);
     return { ok: true, killed: false, roll: die };
@@ -821,21 +850,21 @@ var Rules = (function () {
     const victim = targetId === "dog" ? st.dog : guard(st, targetId);
     const vp = targetId === "dog" ? centre(victim.c, victim.r) : eye(victim);
     m.face = angleTo(centre(m.c, m.r), vp);
-    const die = roll(st);
+    const die = rollPct(st);
     const p = centre(m.c, m.r);
     event(st, { type: "shot", weapon: m.weapon, c: m.c, r: m.r, tc: Math.floor(vp.x), tr: Math.floor(vp.y) });
     checkpoint(st);
-    if (die >= t.need) {
+    if (die <= t.pct) {
       if (targetId === "dog") killDog(st); else killGuard(st, victim);
-      say(st, m.name + " fires the " + w.name + ": " + die + ", " + t.name + " drops.", "good");
-      event(st, { type: "kill", c: Math.floor(vp.x), r: Math.floor(vp.y), roll: die, need: t.need });
+      say(st, m.name + " fires the " + w.name + ": " + pctText(die, t.pct) + ", " + t.name + " drops.", "good");
+      event(st, { type: "kill", c: Math.floor(vp.x), r: Math.floor(vp.y), roll: die, pct: t.pct });
       noise(st, p.x, p.y, w.noise, "a muffled shot");
       bodiesCheck(st);
       checkEnd(st);
       return { ok: true, killed: true, roll: die };
     }
-    say(st, m.name + " fires the " + w.name + ": " + die + " (needs " + t.need + "). Missed!", "bad");
-    event(st, { type: "miss", c: Math.floor(vp.x), r: Math.floor(vp.y), roll: die, need: t.need });
+    say(st, m.name + " fires the " + w.name + ": " + pctText(die, t.pct) + ". Missed!", "bad");
+    event(st, { type: "miss", c: Math.floor(vp.x), r: Math.floor(vp.y), roll: die, pct: t.pct });
     if (targetId === "dog") bark(st, m); else alert(st, victim, m.c, m.r, m.name + " shooting at him");
     noise(st, p.x, p.y, w.noise, "a muffled shot");
     return { ok: true, killed: false, roll: die };
@@ -843,21 +872,21 @@ var Rules = (function () {
 
   // Shooting out the lamp: the glass breaks (a small noise there), and guards who can see it go dark turn to look
   function shootLamp(st, m, w, t) {
-    const die = roll(st);
+    const die = rollPct(st);
     const p = centre(m.c, m.r);
     const lc = Math.floor(D.lamp.x), lr = Math.floor(D.lamp.y);
     m.face = angleTo(p, D.lamp);
     event(st, { type: "shot", weapon: m.weapon, c: m.c, r: m.r, tc: lc, tr: lr });
     checkpoint(st);
-    if (die < t.need) {
-      say(st, m.name + " fires at the lamp: " + die + " (needs " + t.need + "). Missed.", "bad");
-      event(st, { type: "miss", c: lc, r: lr, roll: die, need: t.need });
+    if (die > t.pct) {
+      say(st, m.name + " fires at the lamp: " + pctText(die, t.pct) + ". Missed.", "bad");
+      event(st, { type: "miss", c: lc, r: lr, roll: die, pct: t.pct });
       noise(st, p.x, p.y, w.noise, "a muffled shot");
       return { ok: true, killed: false, roll: die };
     }
     st.lampOn = false;
-    say(st, m.name + " shoots out the lamp: " + die + ". The yard goes dark.", "good");
-    event(st, { type: "lampout", c: lc, r: lr, roll: die, need: t.need });
+    say(st, m.name + " shoots out the lamp: " + pctText(die, t.pct) + ". The yard goes dark.", "good");
+    event(st, { type: "lampout", c: lc, r: lr, roll: die, pct: t.pct });
     noise(st, D.lamp.x, D.lamp.y, D.LAMP_NOISE, "breaking glass");
     noise(st, p.x, p.y, w.noise, "a muffled shot");
     // anyone watching the lamp sees it go out
@@ -953,18 +982,18 @@ var Rules = (function () {
       m.overwatch = false;
       const w = D.weapons[m.weapon];
       const d = dist(centre(m.c, m.r), eye(g));
-      const need = needOf((w.farFrom && d > w.farFrom + 0.5) ? w.farHit : w.hit);
-      const die = roll(st);
+      const pct = weaponChance(w, d);
+      const die = rollPct(st);
       const p = centre(m.c, m.r);
       m.face = angleTo(p, eye(g));
       event(st, { type: "shot", weapon: m.weapon, c: m.c, r: m.r, tc: g.c, tr: g.r });
-      if (die >= need) {
+      if (die <= pct) {
         killGuard(st, g);
-        say(st, m.name + " fires from overwatch: " + die + ", " + g.name + " drops.", "good");
-        event(st, { type: "kill", c: g.c, r: g.r, roll: die, need });
+        say(st, m.name + " fires from overwatch: " + pctText(die, pct) + ", " + g.name + " drops.", "good");
+        event(st, { type: "kill", c: g.c, r: g.r, roll: die, pct });
       } else {
-        say(st, m.name + " fires from overwatch: " + die + " (needs " + need + "). Missed!", "bad");
-        event(st, { type: "miss", c: g.c, r: g.r, roll: die, need });
+        say(st, m.name + " fires from overwatch: " + pctText(die, pct) + ". Missed!", "bad");
+        event(st, { type: "miss", c: g.c, r: g.r, roll: die, pct });
         alert(st, g, m.c, m.r, m.name + " shooting at him");
       }
       noise(st, p.x, p.y, w.noise, "a muffled shot");
@@ -1143,14 +1172,16 @@ var Rules = (function () {
     lookAround(st, g);
   }
 
+  // A guard's rifle shot: better close up (Steve, v24)
   function enemyFire(st, g, m) {
-    const die = roll(st);
-    const hit = die >= D.ENEMY_HIT;
-    event(st, { type: "rifle", c: g.tower ? D.tower[0][0] : g.c, r: g.tower ? D.tower[0][1] : g.r, tc: m.c, tr: m.r, roll: die, need: D.ENEMY_HIT, hit });
+    const pct = rifleChance(dist(eye(g), centre(m.c, m.r)));
+    const die = rollPct(st);
+    const hit = die <= pct;
+    event(st, { type: "rifle", c: g.tower ? D.tower[0][0] : g.c, r: g.tower ? D.tower[0][1] : g.r, tc: m.c, tr: m.r, roll: die, pct, hit });
     if (hit) {
-      say(st, g.name + " fires at " + m.name + ": rolls " + die + " (needs " + D.ENEMY_HIT + ").", "bad");
+      say(st, g.name + " fires at " + m.name + ": rolls " + pctText(die, pct) + ".", "bad");
       killCommando(st, m, g.name);
-    } else say(st, g.name + " fires at " + m.name + ": rolls " + die + " (needs " + D.ENEMY_HIT + "). Missed.", "warn");
+    } else say(st, g.name + " fires at " + m.name + ": rolls " + pctText(die, pct) + ". Missed.", "warn");
   }
 
   // Once the alarm is up: who can this guard see now? Each becomes a lead for the hunt
@@ -1286,6 +1317,7 @@ var Rules = (function () {
     const copy = JSON.parse(JSON.stringify(Object.assign({}, st, { rand: null, events: [], log: [] })));
     copy.rand = () => 0.5;
     copy.forceDice = [];
+    copy.forcePct = [];
     copy.recordSteps = false;
     endTurn(copy);
     const from = centre(st.spy.c, st.spy.r);
@@ -1405,7 +1437,7 @@ var Rules = (function () {
   }
 
   return {
-    D, key, newGame, reachable, pathFrom, previewMove, setPace, moveCommando, actions,
+    D, key, newGame, killChance, weaponChance, knifeChance, rifleChance, reachable, pathFrom, previewMove, setPace, moveCommando, actions,
     knife, shoot, takePapers, setCharge, drag, drop, endTurn,
     reachByPace, paceFor, previewAt, moveAt,
     snapshot, throwStone, stoneCells, previewStone, overwatch, dawnLight, clock, freeze, freezeNeed, binoculars, forecast, chance, hearers, moveNeed,

@@ -52,9 +52,10 @@ var DATA = {
     { id: "R", name: "Pte. Rees", role: "Marksman", weapon: "delisle", c: 1, r: 12 }
   ],
   weapons: {
-    welrod: { name: "Welrod", range: 4, hit: 4, noise: 2 },
-    sten: { name: "Silenced Sten", range: 5, hit: 3, noise: 4 },
-    delisle: { name: "De Lisle", range: 12, hit: 4, farFrom: 5, farHit: 5, noise: 2 }
+    // close: % to kill one square away; drop: % less for each square further (Steve, v24)
+    welrod: { name: "Welrod", range: 4, close: 70, drop: 10, noise: 2 },
+    sten: { name: "Silenced Sten", range: 5, close: 80, drop: 8, noise: 4 },
+    delisle: { name: "De Lisle", range: 12, close: 85, drop: 5, noise: 2 }
   },
   paces: {
     crawl: { label: "Crawl", sq: 2, noise: 0 },
@@ -100,10 +101,15 @@ var DATA = {
   LAMP_NOISE: 2,     // the lamp's glass breaking
 
   // ---- Fighting ----
-  KNIFE_BEHIND: 2,   // a knife from behind on a guard who isn't alerted: silent, needs this (a 1 always fails)
-  KNIFE_FRONT: 4,    // a knife from the front, or on a guard who is alerted, needs this on a die
-  // Every roll can fail (Steve, 2026-11-30): a 1 always fails, so nothing needs less than 2
-  ENEMY_HIT: 5,      // a guard's rifle shot kills on this
+  // Kills are a roll of 1-100 that works on the chance or less, and the chance falls with distance (Steve, v24:
+  // the die was too crude; a knife always beats the Welrod). Nothing is ever sure (Steve, 2026-11-30)
+  PCT_MAX: 95,       // the best chance of anything
+  PCT_MIN: 5,        // the worst chance of anything
+  KNIFE_BEHIND: 95,  // a knife from behind on a guard who isn't alerted: silent
+  KNIFE_FRONT: 75,   // a knife from the front, or on a guard who is alerted
+  KNIFE_SKILL: 10,   // each point of a man's knife skill (Doyle +1) adds this
+  ENEMY_CLOSE: 70,   // a guard's rifle shot at a man one square away
+  ENEMY_DROP: 6,     // % less for each square further
   ENEMY_RANGE: 8,
 
   // ---- Guards' moves ----

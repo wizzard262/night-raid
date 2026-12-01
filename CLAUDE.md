@@ -29,11 +29,12 @@
   - A guard who hears a noise turns to look at once (so he may see you), then walks over to look and gives up after 2 turns
   - A guard who sees a man or a body shouts (others within 8 turn suspicious), then fires his rifle in his next turn: that's the alarm, unless he's silenced first. A guard also feels anyone right beside him at the start of his move
   - Spotted on the move (Steve, 2026-11-30): a guard who could see a moving man rolls once that move, 2+ close up, 4+ further off (`movingRoll`, `moveNeed`); hearing stays certain
-  - Every roll can fail (Steve, 2026-11-30): a 1 always fails, nothing needs less than 2+ (`needOf` in rules.js)
-  - Knife from behind (outside his cone) on a guard who isn't alerted: silent, 2+. Otherwise 4+ on a die (Doyle 3+); a miss and he shouts
-  - Silenced weapons: Welrod (Ashby, 4 squares, 4+, noise 2), Sten (Mackay, 5 squares, 3+, noise 4), De Lisle (Rees, 12 squares, 4+ up to 5 then 5+, noise 2). A miss leaves the target alerted
+  - Every roll can fail (Steve, 2026-11-30): on the die a 1 always fails (`needOf` in rules.js); a kill is never above 95% or below 5% (`PCT_MAX`, `PCT_MIN`)
+  - Kills (Steve, v24): a roll of 1–100 that works on the chance or less (`rollPct`; tests force it with `st.forcePct`), the chance falling with distance (`killChance`, `weaponChance`, `knifeChance`, `rifleChance`). Spotting and freezing stay on a die
+  - Knife from behind (outside his cone) on a guard who isn't alerted: silent, 95%. Otherwise 75% (Doyle 85%); a miss and he shouts. Always better than the Welrod (Steve, v24)
+  - Silenced weapons, % at 1 square and less each square: Welrod (Ashby, 4 squares, 70% −10, noise 2), Sten (Mackay, 5 squares, 80% −8, noise 4), De Lisle (Rees, 12 squares, 85% −5, noise 2). A miss leaves the target alerted
   - The dog walks behind its handler and smells anyone within 2 squares, any direction: it barks and the handler is alerted. The tower guard watches the searchlight's beam, which sweeps each guards' turn
-  - Once the alarm is up, guards shoot (5+ kills) anyone they can see within 8 squares, and two men a turn come out of the barracks (six at most)
+  - Once the alarm is up, guards shoot (70% at 1 square, −6% a square) anyone they can see within 8 squares, and two men a turn come out of the barracks (six at most)
   - Bodies can be dragged (crawl only, the body one square behind); he must be on or beside the body. Before he moves, taking hold is free; after moving (Steve, v23) it takes his action and gives him a second move, crawling (`dragForAction`); moved and acted, the menu says next turn (`dragLater`)
   - Walking straight (Steve, v22): of the shortest ways to a square, men and guards take the one nearest the straight line (`straightest` in rules.js)
   - Dawn (Steve, 2026-11-30): 20 rounds from 02:40, 8 minutes each; over the last 5 the guards see anyone 1 square further each round; not out by then and the mission fails (`DAWN_ROUND`, `dawnLight` in rules.js)

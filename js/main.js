@@ -1,7 +1,7 @@
 // Night Raid: start-up, the bottom bar, the menu on a man, clicks, keys and the turn flow.
 // Layout (Steve, 2026-11-30, v20): everything but the board is in a column down the left; the board fills the rest,
 // and every order is on a menu in the top left corner, with a thin pointer to the man you click.
-const VERSION = 23;
+const VERSION = 24;
 
 var Game = (function () {
   const D = DATA;
@@ -170,11 +170,10 @@ var Game = (function () {
     // his weapon and its odds
     if (m.weapon) {
       const w = D.weapons[m.weapon];
-      const far = w.farFrom ? `, ${Rules.chance(w.farHit)}% beyond ${w.farFrom}` : "";
-      rows.push(`<b>${w.name}</b>, silenced: ${w.range} squares, ${Rules.chance(w.hit)}% to kill${far}; heard ${w.noise} squares away`);
+      rows.push(`<b>${w.name}</b>, silenced: ${weaponOdds(w)}; heard ${w.noise} squares away`);
     }
-    const behind = Rules.chance(Math.max(2, D.KNIFE_BEHIND - (m.knife || 0)));
-    const front = Rules.chance(Math.max(2, D.KNIFE_FRONT - (m.knife || 0)));
+    const behind = Rules.knifeChance(m, true);
+    const front = Rules.knifeChance(m, false);
     rows.push(`<b>Knife${m.knife ? " +" + m.knife : ""}</b>: ${behind}% from behind (silent), ${front}% from the front`);
     if (m.binoculars) rows.push("<b>Binoculars</b>: sees where the guards will go next");
     if (m.charge && !st.charge) rows.push("<b>Carries the charge</b> for the radar dish");
@@ -204,7 +203,7 @@ var Game = (function () {
       hunting: "The alarm is up: he shoots anyone he sees"
     }[state] || "";
     const rows = [];
-    rows.push(`<b>Kar98k rifle</b>: once the alarm is up, ${Rules.chance(D.ENEMY_HIT)}% to kill anyone he sees within ${D.ENEMY_RANGE} squares`);
+    rows.push(`<b>Kar98k rifle</b>: once the alarm is up, shoots anyone he sees: ${Rules.rifleChance(1)}% to kill at 1 square, ${Rules.rifleChance(D.ENEMY_RANGE)}% at ${D.ENEMY_RANGE}`);
     if (g.dog) rows.push("<b>His dog</b> smells anyone 2 squares away, any direction");
     if (g.tower) rows.push("<b>Searchlight</b>: anyone in its beam is lit");
     rows.push(`<b>Sees</b> anyone within ${D.CLOSE + Rules.dawnLight(st)} squares, runners or lit men within ${D.MID}, ahead of him only; faces ${compass(g.face)}`);
@@ -286,8 +285,11 @@ var Game = (function () {
     }, arrives * 1000);
   }
 
-  // A roll as it floats up over the board
-  const rolled = (e, outcome) => `Rolled ${e.roll}, needed ${e.need}+: ${outcome}`;
+  // A roll as it floats up over the board: a kill roll out of 100 (v24), or a die for spotting
+  function rolled(e, outcome) {
+    if (e.pct) return `Rolled ${e.roll}, needed ${e.pct} or less: ${outcome}`;
+    return `Rolled ${e.roll}, needed ${e.need}+: ${outcome}`;
+  }
 
   function playEvent(e) {
     switch (e.type) {
@@ -303,7 +305,7 @@ var Game = (function () {
       case "kill": Board.flash(e.roll ? rolled(e, "down") : "Down", e.c, e.r, "#8fc76f"); break;
       case "miss":
         if (e.knife) { playKnife(e, rolled(e, "he fights you off"), "#e9b13c"); break; }
-        Board.flash(e.need ? rolled(e, "miss") : "Miss", e.c, e.r, "#e9b13c"); Sound.play("miss"); break;
+        Board.flash(e.pct || e.need ? rolled(e, "miss") : "Miss", e.c, e.r, "#e9b13c"); Sound.play("miss"); break;
       case "rifle":
         // his tracer flies to the man he fired at; the result floats up as it gets there
         Sound.play("rifle");
@@ -457,7 +459,7 @@ var Game = (function () {
         need = Math.max(2, Math.min(6, need));
         acts.push(["freeze", "✋ Freeze", `his whole turn. A guard who looks his way: ${Rules.chance(need)}% to spot him, ${Rules.chance(Math.max(2, need - 2))}% within 2 squares or right beside him`]);
       }
-      if (a.overwatch) acts.push(["overwatch", "👁️ Overwatch", `shoots the first guard who steps into view: ${Rules.chance(w.hit)}% to kill` + (w.farHit ? ` (${Rules.chance(w.farHit)}% beyond ${w.farFrom} squares)` : "") + `; a miss alerts him`]);
+      if (a.overwatch) acts.push(["overwatch", "👁️ Overwatch", `shoots the first guard who steps into view: ${weaponOdds(w)}; a miss alerts him`]);
       if (a.stone) acts.push(["stone", "🪨 Throw a stone", "lures guards to where it lands"]);
       if (a.papers) acts.push(["papers", "📄 Take the papers", heardText(m, D.PAPERS_NOISE, "the safe door")]);
       if (a.charge) acts.push(["charge", "💣 Set the charge", "goes off when you're clear"]);
@@ -481,17 +483,23 @@ var Game = (function () {
     placeMenu(m);
   }
 
-  // Odds for a knife or a shot at a target: the chance it works, what a failure means, who would hear it
+  // Odds for a knife or a shot at a target: the chance it works (it falls with distance, v24), what a failure
+  // means, who would hear it
   function oddsText(m, t, kind) {
+    const p = t.pct;
     if (kind === "knife") {
-      const p = Rules.chance(t.need);
-      if (t.quiet) return `${p}% silent kill from behind (needs ${t.need}+), ${100 - p}% he struggles and shouts`;
-      return `${p}% kill (needs ${t.need}+), ${100 - p}% he fights you off and shouts` + heardSuffix(m, D.SCUFFLE, t.name);
+      if (t.quiet) return `${p}% silent kill from behind, ${100 - p}% he struggles and shouts`;
+      return `${p}% kill, ${100 - p}% he fights you off and shouts` + heardSuffix(m, D.SCUFFLE, t.name);
     }
     const w = D.weapons[m.weapon];
-    const p = Rules.chance(t.need);
-    if (t.lamp) return `${p}% to put it out (needs ${t.need}+), ${t.range} square${t.range === 1 ? "" : "s"}` + heardSuffix(m, w.noise);
-    return `${p}% kill (needs ${t.need}+), ${100 - p}% he's alerted; ${t.range} square${t.range === 1 ? "" : "s"}` + heardSuffix(m, w.noise, t.name);
+    const away = `${t.range} square${t.range === 1 ? "" : "s"} away`;
+    if (t.lamp) return `${p}% to put it out, ${away}` + heardSuffix(m, w.noise);
+    return `${p}% kill, ${100 - p}% he's alerted; ${away}` + heardSuffix(m, w.noise, t.name);
+  }
+
+  // A weapon's odds in words: "70% at 1 square, 40% at 4"
+  function weaponOdds(w) {
+    return `${Rules.weaponChance(w, 1)}% to kill at 1 square, ${Rules.weaponChance(w, w.range)}% at ${w.range}`;
   }
 
   // " · heard by Sentry 2" for a noise made where the man stands, or nothing

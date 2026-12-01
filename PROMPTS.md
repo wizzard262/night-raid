@@ -227,3 +227,19 @@ Each of Steve's prompts about the game, in short, and what was done.
 - After he has moved, if he hasn't acted: **Drag the body** takes his action and gives him a second move, crawling, pulling the body (`dragForAction` in `Rules.actions`; `Rules.drag`)
 - Moved and acted: his orders say he can drag it next turn
 - Tests: 70 rule tests (dragging tests rewritten), 9 pointer and 7 kit tests pass; screenshots 24
+
+## 28. Kill chances by distance, in percent (v24)
+
+- Steve: knifing must have better odds than the Welrod, and distance must also matter; I think the dice roll is too crude, we need something more based on distance
+- Steve picked (from three): a percentage that drops each square
+- **Kills are now a roll of 1–100** that works on the chance or less; the floating roll says "Rolled 42, needed 65 or less"
+- **Guns lose a set amount each square away** (`close` and `drop` on each weapon in `data.js`; `Rules.weaponChance`):
+  - Welrod: 70% at 1 square, −10% a square, 40% at 4
+  - Silenced Sten: 80% at 1, −8%, 48% at 5
+  - De Lisle: 85% at 1, −5%, 30% at 12
+- **Knife**: 95% from behind (silent), 75% from the front, Doyle +10% (85%); always better than the Welrod (`Rules.knifeChance`)
+- **The guards' rifles** too: 70% at 1 square, −6% a square, 28% at 8 (`Rules.rifleChance`)
+- Nothing is ever above 95% or below 5% (`PCT_MAX`, `PCT_MIN`)
+- The target bubbles, menu, overwatch note, cards and How to play all give the new odds
+- Assumed: spotting and freezing rolls stay on the die for now (Steve's ask was about kills)
+- Tests: 75 rule tests (5 new; the kill tests now force a 1–100 roll with `st.forcePct`), 9 pointer and 7 kit tests pass; screenshots 25 (25-shoot-odds: the bubbles by distance)

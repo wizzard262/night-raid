@@ -37,13 +37,13 @@ test("the wire only opens at the cut gap", () => {
   assert.ok(reach2.has("3,10"), "through the gap");
 });
 
-test("a knife from behind is silent and needs 2+", () => {
+test("a knife from behind is silent: 95%", () => {
   const st = game();
   clearSquad(st, ["D"]);
   place(st, "D", 6, 11, "crawl"); // Sentry 1 is at 6,12 looking south: Doyle is behind him
   const t = Rules.actions(st, "D").knife.find(x => x.id === "1");
-  assert.ok(t && t.quiet && t.need === 2, "even Doyle's +1 can't beat a 1");
-  st.forceDice = [2];
+  assert.ok(t && t.quiet && t.pct === 95, "even Doyle's +1 can't beat the 95% top");
+  st.forcePct = [95];
   const res = Rules.knife(st, "D", "1");
   assert.ok(res.killed);
   assert.strictEqual(T.guard(st, "1").state, "dead");
@@ -61,19 +61,20 @@ test("a knife from the front needs a roll; a miss makes him shout", () => {
   place(st, "A", 6, 11);
   g.face = 270; // now facing Ashby (north)
   const t = Rules.actions(st, "A").knife.find(x => x.id === "1");
-  assert.ok(t && !t.quiet && t.need === 4);
-  st.forceDice = [2];
+  assert.ok(t && !t.quiet && t.pct === 75);
+  st.forcePct = [76];
   const res = Rules.knife(st, "A", "1");
   assert.ok(!res.killed);
   assert.strictEqual(g.state, "alerted");
 });
 
-test("the knife man's +1 makes a front knife 3+", () => {
+test("the knife man's +1 makes a front knife 85%", () => {
   const st = game();
   clearSquad(st, ["D"]);
   place(st, "D", 6, 11, "crawl");
   T.guard(st, "1").face = 270;
-  st.forceDice = [3];
+  assert.strictEqual(Rules.actions(st, "D").knife.find(x => x.id === "1").pct, 85);
+  st.forcePct = [85];
   const res = Rules.knife(st, "D", "1");
   assert.ok(res.killed);
 });
@@ -136,7 +137,7 @@ test("silencing an alerted guard before the guards' turn stops the alarm", () =>
   g.face = 270;
   place(st, "A", 6, 9, "sneak");
   T.alert(st, g, 6, 9, "Capt. Ashby");
-  st.forceDice = [6];
+  st.forcePct = [1];
   const res = Rules.shoot(st, "A", "1");
   assert.ok(res.killed);
   // move Ashby back out of sight of anyone else
@@ -158,7 +159,7 @@ test("a guard who sees a body is alerted", () => {
   const st = game();
   clearSquad(st, ["D"]);
   place(st, "D", 6, 11, "crawl");
-  st.forceDice = [6];
+  st.forcePct = [1];
   Rules.knife(st, "D", "1");
   place(st, "D", 0, 13);
   const g2 = T.guard(st, "2");
@@ -182,7 +183,7 @@ test("dragging a body means crawling", () => {
   const st = game();
   clearSquad(st, ["D"]);
   place(st, "D", 6, 11, "crawl");
-  st.forceDice = [6];
+  st.forcePct = [1];
   Rules.knife(st, "D", "1");
   assert.ok(Rules.drag(st, "D"));
   assert.ok(!Rules.setPace(st, "D", "run"));
@@ -195,7 +196,7 @@ test("a dragged body follows one square behind", () => {
   const st = game();
   clearSquad(st, ["D"]);
   place(st, "D", 6, 11, "crawl");
-  st.forceDice = [6];
+  st.forcePct = [1];
   Rules.knife(st, "D", "1");
   st.squad.forEach(m => { m.moved = false; });
   Rules.drag(st, "D");
@@ -251,7 +252,7 @@ test("the papers fall when their carrier is shot, and can be picked up", () => {
   st.papers = { where: "carried", carrier: "A", c: null, r: null };
   place(st, "A", 8, 8);
   st.alarm = true;
-  st.forceDice = [6];
+  st.forcePct = [1];
   const g = T.guard(st, "3");
   g.c = 8; g.r = 7; g.face = 90; g.state = "hunting";
   // just this guard's shot
@@ -334,7 +335,7 @@ test("shooting out the lamp makes the yard dark", () => {
   clearSquad(st, ["R"]);
   place(st, "R", 6, 8, "crawl");
   assert.ok(Rules.actions(st, "R").shoot.some(x => x.id === "lamp"), "the lamp is a target");
-  st.forceDice = [6];
+  st.forcePct = [1];
   Rules.shoot(st, "R", "lamp");
   assert.ok(!st.lampOn);
   assert.ok(!Rules.inLamp(st, 12, 8));
@@ -353,6 +354,7 @@ test("a man on overwatch shoots the first guard who walks into his view", () => 
   for (let turn = 0; turn < 3 && g2.state !== "dead"; turn++) {
     assert.ok(Rules.overwatch(st, "R"));
     st.forceDice = [6];
+    st.forcePct = [1];
     Rules.endTurn(st);
   }
   assert.strictEqual(g2.state, "dead");
@@ -505,10 +507,11 @@ test("every roll's event says what was rolled and what it needed", () => {
   const st = game();
   clearSquad(st, ["A"]);
   place(st, "A", 6, 9, "sneak");
-  st.forceDice = [2];
+  st.forcePct = [99];
   Rules.shoot(st, "A", "1");
   const miss = st.events.find(e => e.type === "miss");
-  assert.ok(miss && miss.roll === 2 && miss.need === 4);
+  // Welrod at 3 squares: 70% - 2 x 10%
+  assert.ok(miss && miss.roll === 99 && miss.pct === 50, JSON.stringify(miss));
 });
 
 test("a guard's rifle shot is logged with its roll", () => {
@@ -519,11 +522,12 @@ test("a guard's rifle shot is logged with its roll", () => {
   const g = T.guard(st, "3");
   g.c = 8; g.r = 7; g.face = 90; g.state = "hunting";
   st.guards.forEach(x => { if (x !== g) x.state = "dead"; });
-  st.forceDice = [3];
+  st.forcePct = [99];
   Rules.endTurn(st);
   const shot = st.events.find(e => e.type === "rifle");
-  assert.ok(shot && shot.roll === 3 && shot.need === 5 && !shot.hit);
-  assert.ok(st.log.some(l => /rolls 3 \(needs 5\)/.test(l.text)));
+  // one square away: 70%
+  assert.ok(shot && shot.roll === 99 && shot.pct === 70 && !shot.hit, JSON.stringify(shot));
+  assert.ok(st.log.some(l => /rolls 99 \(needs 70 or less\)/.test(l.text)));
 });
 
 test("who would hear a noise, without changing anything", () => {
@@ -533,11 +537,11 @@ test("who would hear a noise, without changing anything", () => {
   assert.strictEqual(JSON.stringify(st.guards), before);
 });
 
-test("a knife from behind that rolls a 1: he struggles and shouts", () => {
+test("a knife from behind that rolls over 95: he struggles and shouts", () => {
   const st = game();
   clearSquad(st, ["D"]);
   place(st, "D", 6, 11, "crawl");
-  st.forceDice = [1];
+  st.forcePct = [96];
   const res = Rules.knife(st, "D", "1");
   assert.ok(!res.killed);
   assert.strictEqual(T.guard(st, "1").state, "alerted");
@@ -553,13 +557,13 @@ test("a frozen man right behind a guard: when the guard feels for him he rolls t
   assert.notStrictEqual(T.guard(st, "1").state, "alerted", "a 1: he didn't feel him");
 });
 
-test("no roll ever needs less than 2", () => {
+test("no kill is ever more than 95%", () => {
   const st = game();
   clearSquad(st, ["D", "M"]);
   place(st, "D", 6, 11, "crawl");
   place(st, "M", 5, 11, "crawl");
-  Rules.actions(st, "D").knife.forEach(t => assert.ok(t.need >= 2));
-  Rules.actions(st, "M").shoot.forEach(t => assert.ok(t.need >= 2));
+  Rules.actions(st, "D").knife.forEach(t => assert.ok(t.pct <= 95));
+  Rules.actions(st, "M").shoot.forEach(t => assert.ok(t.pct <= 95));
 });
 
 test("moving in view is a roll: a 1 and he misses you", () => {
@@ -596,7 +600,7 @@ test("a knife says where the knife man struck from, so the board can show him lu
   const st = game();
   clearSquad(st, ["D"]);
   place(st, "D", 6, 11, "crawl");
-  st.forceDice = [6];
+  st.forcePct = [1];
   Rules.knife(st, "D", "1");
   const e = st.events.find(x => x.type === "knife");
   assert.deepStrictEqual([e.fc, e.fr, e.c, e.r], [6, 11, 6, 12]);
@@ -607,7 +611,7 @@ test("a knife that fails says so, and where from", () => {
   clearSquad(st, ["D"]);
   place(st, "D", 6, 11, "crawl");
   T.guard(st, "1").face = 270;
-  st.forceDice = [1];
+  st.forcePct = [100];
   Rules.knife(st, "D", "1");
   const e = st.events.find(x => x.type === "miss");
   assert.ok(e.knife, "marked as a knife miss");
@@ -700,7 +704,7 @@ test("a shot is kept in flight first: the target falls after it", () => {
   place(st, "R", 6, 6, "crawl");
   const t = Rules.actions(st, "R").shoot.find(x => x.id === "1");
   assert.ok(t, "Sentry 1 in range");
-  st.forceDice = [6];
+  st.forcePct = [1];
   Rules.shoot(st, "R", "1");
   assert.strictEqual(st.steps[0].snap.guards.find(x => x.id === "1").state !== "dead", true, "still standing while it flies");
   assert.strictEqual(T.guard(st, "1").state, "dead");
@@ -800,6 +804,48 @@ test("dragging: moved and acted, the menu says next turn", () => {
   const a = Rules.actions(st, "D");
   assert.strictEqual(a.drag, null);
   assert.strictEqual(a.dragLater, "b9");
+});
+
+// ---- Kill chances fall with distance (Steve, v24: percentages, not a die; a knife beats the Welrod) ----
+test("kill chances: each gun's chance falls square by square", () => {
+  const W = Rules.D.weapons;
+  assert.deepStrictEqual([1, 2, 3, 4].map(d => Rules.weaponChance(W.welrod, d)), [70, 60, 50, 40]);
+  assert.deepStrictEqual([1, 3, 5].map(d => Rules.weaponChance(W.sten, d)), [80, 64, 48]);
+  assert.deepStrictEqual([1, 6, 12].map(d => Rules.weaponChance(W.delisle, d)), [85, 60, 30]);
+});
+
+test("kill chances: a knife always beats the Welrod, even point blank", () => {
+  const D = Rules.D;
+  const ashby = D.squad.find(m => m.id === "A");
+  const doyle = D.squad.find(m => m.id === "D");
+  const welrodBest = Rules.weaponChance(D.weapons.welrod, 1);
+  [ashby, doyle].forEach(m => {
+    assert.ok(Rules.knifeChance(m, false) > welrodBest, m.name + " from the front");
+    assert.ok(Rules.knifeChance(m, true) > welrodBest, m.name + " from behind");
+  });
+  assert.strictEqual(Rules.knifeChance(doyle, false), 85, "Doyle's +1 is worth 10%");
+});
+
+test("kill chances: never above 95% or below 5%", () => {
+  assert.strictEqual(Rules.killChance(120, 0, 1), 95);
+  assert.strictEqual(Rules.killChance(50, 20, 10), 5);
+});
+
+test("kill chances: a guard's rifle is deadlier close up", () => {
+  assert.strictEqual(Rules.rifleChance(1), 70);
+  assert.strictEqual(Rules.rifleChance(8), 28);
+  assert.ok(Rules.rifleChance(3) > Rules.rifleChance(6));
+});
+
+test("kill chances: a shot at a guard further off is listed with a lower chance", () => {
+  const st = game();
+  clearSquad(st, ["R"]);
+  place(st, "R", 6, 9, "crawl"); // Sentry 1 at 6,12: 3 squares
+  const near = Rules.actions(st, "R").shoot.find(x => x.id === "1");
+  place(st, "R", 6, 5, "crawl"); // 7 squares
+  const far = Rules.actions(st, "R").shoot.find(x => x.id === "1");
+  assert.ok(near && far, "in range both times");
+  assert.ok(near.pct > far.pct, near.pct + " vs " + far.pct);
 });
 
 // ---- Walking straight (Steve, v22: no zig-zag unless something is in the way) ----
