@@ -200,3 +200,22 @@ Each of Steve's prompts about the game, in short, and what was done.
   - **Guard**: calm / suspicious / alerted / hunting in his alert colour, and what that means (on his rounds, going to look and when he'll give up, about to fire, shooting on sight); his rifle; the dog or the searchlight; how far he sees and which way he faces; his chance to spot a moving man
 - Target bubbles keep clear of the card
 - Tests: 60 rule tests and 9 pointer tests pass; screenshots 22 (22-info-cards: Doyle and Sentry 1)
+
+## 26. Click for the card, Hedgerow's pick sound and hop, a weapon in every hand, grey when done, walking straight (v22)
+
+- Steve: click on a piece to see its info top right, the panel bounces to show it's changed; vary the pose and preferably the weapons we can see each model holding
+- Steve: when we select each piece give it the same select noise we get on Hedgerow, enemies and our men, and they bounce like in Hedgerow
+- Steve: when a character has done all his moves the green circle over their head and on the left panel greys out; also their name in the card greys out
+- Steve: can the lying-down character be up on his elbows, head up; put the dead bodies on their back with legs spread so we know what the characters are doing
+- Steve: I don't seem to be able to drag the body, is this because we are in a crawl?
+- Steve: when the player moves, instead of going in a straight line he zig-zags 45° up to the next square and back; go in a straight line unless going round obstacles
+- **The card now follows clicks**, not the mouse: click a man (on the board or his chip) or a guard (on the board, even while the guards move) and his card comes up top right; it **bounces** when it changes to someone else. Clicking a guard leaves the man's orders open
+- **Hedgerow's pick-up sound** (`pieceUp.mp3`, Steve's own from Future City Battle) plays on every click of a man or guard, built into `js/sound-files.js` as text (still no `fetch`); the figure **hops** on his base (Hedgerow's 340 ms hop, `Board.bounce`)
+- **Every man holds his own weapon**: Ashby a Welrod pistol, Doyle his Fairbairn-Sykes knife, Mackay the silenced Sten, Rees the De Lisle carbine (new models); the pistol and knife sit in his hand and point along the arm. The card's picture shows the same
+- **The guards stand in different ways** (by their place in the list): rifle slung on the shoulder, port arms across the chest, at the hip on patrol, slung across the back with hands behind; the dog handler has a hand out for the lead. Once alerted, every other guard aims **kneeling**
+- **Done for the turn** (moved and acted, or frozen): his circle over his head, his chip's circle and name in the left column, and his name on the card (with "· done") all go grey
+- **Lying flat**: up on his elbows, head up, weapon ahead in his hands. **The dead** lie on their backs, arms flung out, legs spread, and now topple over backwards
+- **Dragging a body**: it isn't the crawl. He has to take hold of the body **before he moves** that turn (he must be on or beside it). If he has already moved, his orders now say "Beside a body: he can drag it next turn"
+- **Walking straight**: of all the shortest ways to a square, he now takes the one closest to the straight line, so he only steps aside to get round something (a man, a guard, a hut). The guards walk the same way (`straightest` in rules.js)
+- Assumed: hovering the board no longer changes the card (Steve said click); the card's picture camera was moved back a little so a standing guard's helmet fits
+- Tests: 68 rule tests (8 new: done, dragging, walking straight), 9 pointer tests and 7 new kit tests (`tests/kit.test.js`) pass; screenshots 23 (23-poses: every pose and weapon; 23-guard-clicked; 23-doyle-done; 23-body-on-back)

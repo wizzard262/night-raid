@@ -85,6 +85,9 @@ h1 { font-family: var(--f-type); font-weight: 400; font-size: 1.9rem; letter-spa
 .man.gone { opacity: .45; cursor: default; }
 .tok { width: 26px; height: 26px; border-radius: 50%; background: var(--tommy); color: var(--night); display: grid; place-items: center; font-family: var(--f-head); font-weight: 700; }
 .man.gone .tok { background: var(--muted); }
+/* v22: done this turn (moved and acted): the chip's circle and name go grey */
+.man.done .tok { background: #6f7670; }
+.man.done .who b { color: var(--muted); }
 .who { min-width: 0; }
 .who b { font-family: var(--f-head); font-weight: 600; font-size: 1rem; display: block; line-height: 1.1; }
 .who span { font-size: .76rem; color: var(--muted); }
@@ -174,10 +177,16 @@ h1 { font-family: var(--f-type); font-weight: 400; font-size: 1.9rem; letter-spa
   display: grid; grid-template-columns: 86px 1fr; gap: 10px; padding: 8px 10px 8px 8px; border-radius: 6px;
   background: rgba(21,26,23,.95); border: 1px solid var(--line); border-left: 4px solid #3f8fe8; box-shadow: 0 6px 20px rgba(0,0,0,.5); }
 .info.de { border-left-color: #e0442e; }
+/* v22: the card bounces when it changes to someone else (a click on a man or guard) */
+.info.bump { animation: info-bump .42s cubic-bezier(.3,1.6,.5,1); transform-origin: top right; }
+@keyframes info-bump { 0% { transform: scale(.9) translateY(-6px); } 55% { transform: scale(1.04) translateY(2px); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .info.bump { animation: none; } }
 .info img { width: 86px; height: 108px; object-fit: cover; border-radius: 4px; background: radial-gradient(circle at 50% 35%, #2c3a30, #121813); }
 .info .itext { display: grid; gap: 3px; align-content: start; font-size: .8rem; }
 .info .iname { font-family: var(--f-head); font-weight: 700; font-size: 1.1rem; line-height: 1.1; }
 .info .irole { color: var(--muted); }
+.info .iname.done { color: var(--muted); }
+.info .idone { font-size: .8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
 .info .irow b { font-family: var(--f-head); font-weight: 600; letter-spacing: .02em; }
 .info .istate { font-family: var(--f-head); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; font-size: .78rem; }
 .info .istate.calm { color: var(--tommy); }

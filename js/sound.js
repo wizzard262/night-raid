@@ -133,6 +133,8 @@ var Sound = (function () {
   }
 
   const sounds = {
+    // picking a man or a guard: Hedgerow's pick-up sound (Steve, v22); a little click until it has decoded
+    select: () => { if (!playRecording("select", 0.8, 1)) tone(700, 900, 0.05, 0.15, "triangle"); },
     // a quick scuffle of cloth and boots, then the blow
     knife: () => { noiseBurst(0.35, 900, 0.8, 0.35, "bandpass"); noiseBurst(0.12, 3000, 2, 0.4, "highpass", 0.2); noiseBurst(0.2, 300, 1, 0.5, "lowpass", 0.28); },
     // a body hitting the ground

@@ -4,11 +4,11 @@
 - After every prompt about the game, add a short summary of it to [PROMPTS.md](PROMPTS.md) (spelling fixed), with any assumptions made
 - After each change to the game, save numbered screenshots in `screenshots/` (`02-short-name.png`, …), taken in a visible browser: `node tools/shot.js <number>` (borrows Playwright from `..\harrier-carrier-playwright-tests`; it also plays a few turns and prints any page errors)
 - The version (`VERSION` in `js/main.js`, shown bottom right, and `?v=` on every script link in `index.html`) goes up by 1 with each change
-- Tests: `node tests/rules.test.js` (the rules, including 200 games of random moves) and `node tests/pointer.test.js` (the menu's pointer). `node tests/rules.test.js "<words>"` runs only the tests whose names contain those words. Run them with every change and add to them
+- Tests: `node tests/rules.test.js` (the rules, including 200 games of random moves), `node tests/pointer.test.js` (the menu's pointer) and `node tests/kit.test.js` (who holds what, how the guards stand). `node tests/rules.test.js "<words>"` runs only the tests whose names contain those words. Run them with every change and add to them
 - Plain JavaScript, classic scripts loaded in order (no modules, no `fetch`), so it runs straight from the file; three.js r128 from cdnjs
   - `js/data.js`: the map and every number to tune
   - `js/rules.js`: the rules (no drawing, no page; tested in Node)
-  - `js/models.js`: the 3D models: painted men posed by pace and state, flocked bases, barrack huts, crates, pines, posts and wire, the ground's texture
+  - `js/models.js`: the 3D models: painted men posed by pace and state, each holding his own weapon (`kitOfMan`, `kitOfGuard`), flocked bases, barrack huts, crates, pines, posts and wire, the ground's texture
   - `js/board3d.js`: the 3D table, camera, overlays and picking; the moving bits (a thrown stone's arc, a knife man's lunge, the dead toppling over: `throwStone`, `lunge`, `startFall`)
   - `js/pointer.js`: the shape of the thin pointers (menu to man, bubble to target) and where each target bubble goes
   - `js/sound.js`: the sounds: real rifle recordings (`js/sound-files.js`: four CC0 takes from Hedgerow, built in as text so there's still no `fetch`), the rest made in code with Web Audio; the guards' voices ("Huh?", "Achtung!") with the browser's speech, German voice where there is one (`Sound.say`)
@@ -16,8 +16,11 @@
 - Decisions (Steve, 2026-11-30):
   - Turn order: all the commandos go, then all the guards; on screen the guards go one at a time (Steve, v14: `st.steps` from `Rules.endTurn(st, { steps: true })`, played by `playGuardSteps` in main.js)
   - Layout (Steve, v20): a column down the left holds the title, buttons, squad, the man's orders, End turn, the camp alert and the log; the board fills the rest of the screen (camera `ZOOM` 0.95). Every order is on the menu for the man you click (`renderMenu` in main.js), in the left column, with a thin pointed wedge from it across to the man (drawn over the whole page) (`placeMenu`, `drawPointer`; the shape is `js/pointer.js`, tested by `tests/pointer.test.js`). Picking a weapon (v15) puts a red bubble with the odds beside each target, placed to cover nobody, with a red pointer to him (`renderBubbles`, `placeBubbles`; `Pointer.placeBubble`); click it or press Enter for the only one
-  - Info card (Steve, v21): top right of the board, a picture (`Board.portrait`, the 3D model drawn once a pose) and details of whoever the mouse is on, else the selected man (`renderInfo`, `manCard`, `guardCard` in main.js)
+  - Info card (Steve, v21; v22 by click): top right of the board, a picture (`Board.portrait`, the 3D model drawn once a pose and kit) and details of the man or guard last clicked, else the selected man (`renderInfo`, `manCard`, `guardCard` in main.js); it bounces when it changes to someone else (`bump`)
+  - Picking (Steve, v22, like Hedgerow): every click on a man or guard plays Hedgerow's pick-up sound (`Sound.play("select")`, `pieceUp.mp3` built into `js/sound-files.js`) and he hops on his base (`Board.bounce`); `pick` in main.js
+  - Done (Steve, v22): a man who has moved and acted (`Rules.isDone`) has a grey circle over his head, a grey chip circle and name, and a grey name on his card
   - View: Hedgerow's tilted 3D camera (53°); hut roofs fade when someone is behind them; **T** or the Top-down button looks straight down
+  - Poses (Steve, v22): Ashby holds a Welrod, Doyle a Fairbairn-Sykes knife, Mackay a silenced Sten, Rees a De Lisle; guards stand four ways (slung, port arms, at the hip, slung on the back), the dog handler reaches for the lead, every other alerted guard aims kneeling; lying flat is up on the elbows, head up; the dead lie on their backs, legs spread (and fall backwards)
   - Looks (picked from `tools/looks.html`): figures C, painted miniatures at true scale (German M35 helmet, jackboots, pouches, Kar98k; commando Denison smock, cap comforter, blackened face, webbing, silenced Sten); bases 2, flocked round with a glowing ring in the side's colour (v16, Steve: guards **red**, commandos **blue**; `SIDE_RING` in models.js); scenery B, a wargames table (flocked mat with dirt paths and tufts, wooden barrack huts, wooden posts with sagging barbed wire, layered pines, wooden crates)
 - The rules (first version, numbers in `data.js` are first guesses):
   - Each man can move once (crawl 2 silent, sneak 4 heard 1 square away, run 8 heard 3 away and seen at mid range) and do one thing a turn
@@ -31,7 +34,8 @@
   - Silenced weapons: Welrod (Ashby, 4 squares, 4+, noise 2), Sten (Mackay, 5 squares, 3+, noise 4), De Lisle (Rees, 12 squares, 4+ up to 5 then 5+, noise 2). A miss leaves the target alerted
   - The dog walks behind its handler and smells anyone within 2 squares, any direction: it barks and the handler is alerted. The tower guard watches the searchlight's beam, which sweeps each guards' turn
   - Once the alarm is up, guards shoot (5+ kills) anyone they can see within 8 squares, and two men a turn come out of the barracks (six at most)
-  - Bodies can be dragged (crawl only, the body one square behind)
+  - Bodies can be dragged (crawl only, the body one square behind); he takes hold before he moves that turn, on or beside the body (`dragLater` tells the menu to say so if he has moved)
+  - Walking straight (Steve, v22): of the shortest ways to a square, men and guards take the one nearest the straight line (`straightest` in rules.js)
   - Dawn (Steve, 2026-11-30): 20 rounds from 02:40, 8 minutes each; over the last 5 the guards see anyone 1 square further each round; not out by then and the mission fails (`DAWN_ROUND`, `dawnLight` in rules.js)
   - Freeze (Steve, 2026-11-30): a man's whole turn; a guard who'd see him (or feels him beside him) rolls 4+ (lit -1, within 2 squares -2, lying flat +1, never below 2+), once per guard per freeze (`spots`, `frozenRoll`, `freezeNeed` in rules.js)
   - Every guard shows his alert level over his head: green – calm, amber ? suspicious, red ! alerted, dark red !! hunting

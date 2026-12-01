@@ -174,12 +174,62 @@ var Models = (function () {
     return g;
   }
 
+  // The De Lisle carbine (Rees): a wooden stock and body, and a long fat silencer the whole length of the barrel
+  function deLisle() {
+    const g = new THREE.Group();
+    const wood = std(0x5a3a1e, 0.6), metal = std(0x262728, 0.45, { metalness: 0.6 });
+    g.add(mesh(new THREE.BoxGeometry(0.045, 0.075, 0.42), wood, 0, 0, -0.12));
+    g.add(mesh(new THREE.BoxGeometry(0.045, 0.11, 0.2), wood, 0, -0.03, -0.4, { rx: 0.15 }));
+    g.add(mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.5, 12), metal, 0, 0.015, 0.3, { rx: PI / 2 }));
+    g.add(mesh(new THREE.BoxGeometry(0.03, 0.06, 0.05), metal, 0, -0.06, -0.02));
+    return g;
+  }
+
+  // The Welrod (Ashby): a silenced pistol, little more than a long tube with a grip under its back end.
+  // Barrel along +z, grip down (-y), the grip at 0 so it sits in the hand
+  function welrod() {
+    const g = new THREE.Group();
+    const metal = std(0x222324, 0.45, { metalness: 0.6 }), grip = std(0x1a1a1a, 0.8);
+    g.add(mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.3, 10), metal, 0, 0.03, 0.11, { rx: PI / 2 }));
+    g.add(mesh(new THREE.BoxGeometry(0.03, 0.1, 0.04), grip, 0, -0.03, 0, { rx: -0.2 }));
+    g.add(mesh(new THREE.BoxGeometry(0.012, 0.02, 0.03), metal, 0, -0.005, 0.04));
+    return g;
+  }
+
+  // The Fairbairn-Sykes fighting knife (Doyle): a thin steel blade, a brass grip. Blade along +z
+  function fsKnife() {
+    const g = new THREE.Group();
+    const steel = std(0xb8bcc0, 0.25, { metalness: 0.9 }), brass = std(0x8a6a2a, 0.4, { metalness: 0.6 });
+    g.add(mesh(new THREE.ConeGeometry(0.014, 0.2, 4), steel, 0, 0, 0.13, { rx: PI / 2 }));
+    g.add(mesh(new THREE.BoxGeometry(0.07, 0.012, 0.012), brass, 0, 0, 0.03));
+    g.add(mesh(new THREE.CylinderGeometry(0.014, 0.012, 0.09, 8), brass, 0, 0, -0.02, { rx: PI / 2 }));
+    return g;
+  }
+
+  // Which kit a figure carries and how he stands (Steve, v22: each man holds his own weapon, and the poses vary)
+  // weapon: kar98k, sten, delisle, welrod or knife; variant: picks one of the poses for that kit
+  function kitOfMan(m) {
+    return { weapon: m.weapon || "knife", variant: 0 };
+  }
+  function kitOfGuard(g, index) {
+    // the dog handler always has a hand out for his dog's lead
+    if (g.dog) return { weapon: "kar98k", variant: "lead" };
+    // the others take turns: slung, port arms, on patrol, standing watch
+    return { weapon: "kar98k", variant: (index || 0) % 4 };
+  }
+
   // A man of a side ('de' a German guard, 'uk' a commando) in a pose:
   // guard (rifle slung), aim (rifle shouldered), crouch (sneaking), run, prone (crawling), dead.
+  // kit (kitOfMan, kitOfGuard): the weapon in his hands, and which of the poses for it.
   // He faces +z, his feet at y 0, life size (scale it with FIGURE_SCALE).
-  function soldier(side, pose) {
+  function soldier(side, pose, kit) {
     const t = textures();
     const de = side === "de";
+    // his weapon and which pose for it
+    const weapon = (kit && kit.weapon) || (de ? "kar98k" : "sten");
+    const variant = kit && kit.variant !== undefined ? kit.variant : 0;
+    // a long gun in both hands, a pistol in one, or a knife
+    const grip = weapon === "welrod" ? "pistol" : (weapon === "knife" ? "knife" : "long");
     const M = {
       tunic: de ? std(0x5d6152) : std(0xffffff, 0.9, { map: t.camo }),
       trousers: de ? std(0x575b4d) : std(0x55573c),
@@ -271,24 +321,77 @@ var Models = (function () {
     pelvis.position.y = 0.95;
 
     // ---- the poses ----
-    function holdSten(x, y, z, tilt) {
-      const sten = stenSilenced();
-      sten.position.set(x, y, z);
-      sten.rotation.x = tilt;
-      torso.add(sten);
+    // A long gun (Sten or De Lisle) held against the body
+    function holdLong(x, y, z, tilt) {
+      const gun = weapon === "delisle" ? deLisle() : stenSilenced();
+      gun.position.set(x, y, z);
+      gun.rotation.x = tilt;
+      torso.add(gun);
     }
-    if (pose === "guard") {
-      // standing easy, rifle slung on the right shoulder, muzzle up, a hand on the sling
-      AR.sh.rotation.set(-0.25, 0, 0.08); AR.el.rotation.x = -1.5;
-      AL.sh.rotation.set(0.05, 0, -0.1); AL.el.rotation.x = -0.2;
+    // A pistol or knife in a hand, pointing on along the forearm
+    function inHand(arm, item) {
+      item.position.y = -0.3;
+      item.rotation.x = PI / 2;
+      arm.el.add(item);
+    }
+    // the Welrod or the knife
+    const small = () => (weapon === "welrod" ? welrod() : fsKnife());
+    // A Kar98k held flat against the body, then tilted (rz: muzzle up to his left)
+    function rifleAcross(x, y, z, rz) {
+      const hold = new THREE.Group();
+      hold.position.set(x, y, z);
+      hold.rotation.z = rz;
       const rifle = kar98k();
-      rifle.position.set(0.17, 0.32, -0.14);
-      rifle.rotation.set(-PI / 2 + 0.12, 0, -0.18);
-      torso.add(rifle);
-      head.rotation.y = 0.25;
+      rifle.rotation.y = PI / 2;
+      hold.add(rifle);
+      torso.add(hold);
+    }
+    // Kneeling: the left foot forward, the right knee on the ground
+    function kneel() {
+      pelvis.position.y = 0.56;
+      L.hip.rotation.x = -1.45; L.knee.rotation.x = 1.45;
+      R.hip.rotation.x = 0.15; R.knee.rotation.x = 1.45;
+    }
+
+    if (pose === "guard") {
+      if (variant === 1) {
+        // port arms: the rifle held across his chest in both hands, looking out
+        AR.sh.rotation.set(-0.55, 0, -0.15); AR.el.rotation.x = -1.35;
+        AL.sh.rotation.set(-0.75, 0, 0.2); AL.el.rotation.x = -1.2;
+        rifleAcross(0, 0.33, 0.17, 0.75);
+        head.rotation.y = -0.3;
+      } else if (variant === 2) {
+        // on patrol: the rifle at the hip in both hands, muzzle low and forward, weight on one leg
+        L.hip.rotation.x = -0.2; R.hip.rotation.x = 0.12;
+        AR.sh.rotation.set(-0.35, 0, -0.1); AR.el.rotation.x = -1.0;
+        AL.sh.rotation.set(-0.85, 0, 0.3); AL.el.rotation.x = -0.55;
+        const rifle = kar98k();
+        rifle.position.set(0.05, 0.12, 0.26);
+        rifle.rotation.x = 0.3;
+        torso.add(rifle);
+        head.rotation.y = 0.35;
+      } else if (variant === 3) {
+        // standing watch: the rifle slung across his back, hands clasped behind him
+        AR.sh.rotation.set(0.45, 0, -0.25); AR.el.rotation.x = -0.9;
+        AL.sh.rotation.set(0.45, 0, 0.25); AL.el.rotation.x = -0.9;
+        rifleAcross(0, 0.32, -0.15, -0.8);
+        head.rotation.set(-0.1, -0.4, 0);
+      } else {
+        // standing easy, rifle slung on the right shoulder, muzzle up, a hand on the sling
+        // (the dog handler's left arm reaches forward for the lead)
+        AR.sh.rotation.set(-0.25, 0, 0.08); AR.el.rotation.x = -1.5;
+        if (variant === "lead") { AL.sh.rotation.set(-0.75, 0, -0.1); AL.el.rotation.x = -0.25; }
+        else { AL.sh.rotation.set(0.05, 0, -0.1); AL.el.rotation.x = -0.2; }
+        const rifle = kar98k();
+        rifle.position.set(0.17, 0.32, -0.14);
+        rifle.rotation.set(-PI / 2 + 0.12, 0, -0.18);
+        torso.add(rifle);
+        head.rotation.y = variant === "lead" ? -0.2 : 0.25;
+      }
     } else if (pose === "aim") {
-      // rifle at the shoulder, aiming
-      L.hip.rotation.x = -0.3; R.hip.rotation.x = 0.25;
+      // rifle at the shoulder, aiming: standing, or (every other guard) down on one knee
+      if (variant === 1 || variant === 3) kneel();
+      else { L.hip.rotation.x = -0.3; R.hip.rotation.x = 0.25; }
       AR.sh.rotation.set(-1.25, 0, -0.35); AR.el.rotation.x = -0.6;
       AL.sh.rotation.set(-1.45, 0, 0.45); AL.el.rotation.x = -0.15;
       const rifle = kar98k();
@@ -296,50 +399,90 @@ var Models = (function () {
       torso.add(rifle);
       head.rotation.set(0.15, -0.1, 0);
     } else if (pose === "crouch") {
-      // crouched low, moving, silenced Sten up
+      // crouched low, moving
       pelvis.position.y = 0.5;
       L.hip.rotation.x = -1.55; L.knee.rotation.x = 2.35;
       R.hip.rotation.x = -0.55; R.knee.rotation.x = 1.75; R.hip.rotation.z = 0.08;
       torso.rotation.x = 0.5;
       head.rotation.x = -0.45;
-      AR.sh.rotation.set(-0.95, 0, -0.15); AR.el.rotation.x = -0.75;
-      AL.sh.rotation.set(-1.35, 0, 0.35); AL.el.rotation.x = -0.35;
-      holdSten(0.03, 0.26, 0.3, -0.5);
+      if (grip === "pistol") {
+        // the Welrod out at arm's length, the other hand braced at his chest
+        AR.sh.rotation.set(-1.9, 0, -0.12); AR.el.rotation.x = -0.1;
+        AL.sh.rotation.set(-1.1, 0, 0.3); AL.el.rotation.x = -1.3;
+        inHand(AR, small());
+        head.rotation.y = -0.15;
+      } else if (grip === "knife") {
+        // lower still, the knife held low and ready, the other hand reaching out in front
+        pelvis.position.y = 0.44;
+        torso.rotation.x = 0.65;
+        AR.sh.rotation.set(-1.3, 0, -0.25); AR.el.rotation.x = -0.7;
+        AL.sh.rotation.set(-1.85, 0, 0.35); AL.el.rotation.x = -0.3;
+        inHand(AR, small());
+        head.rotation.y = 0.2;
+      } else {
+        // the gun up, ready
+        AR.sh.rotation.set(-0.95, 0, -0.15); AR.el.rotation.x = -0.75;
+        AL.sh.rotation.set(-1.35, 0, 0.35); AL.el.rotation.x = -0.35;
+        holdLong(0.03, 0.26, 0.3, -0.5);
+        // the marksman looks along his sights
+        if (weapon === "delisle") head.rotation.set(-0.3, -0.12, 0);
+      }
     } else if (pose === "run") {
-      // running: a long stride, leaning in, Sten across the body
+      // running: a long stride, leaning in
       pelvis.position.y = 0.88;
       L.hip.rotation.x = -0.9; L.knee.rotation.x = 1.1;
       R.hip.rotation.x = 0.55; R.knee.rotation.x = 0.9;
       torso.rotation.x = 0.3;
       head.rotation.x = -0.25;
-      AR.sh.rotation.set(-0.5, 0, -0.1); AR.el.rotation.x = -1.2;
-      AL.sh.rotation.set(-0.9, 0, 0.3); AL.el.rotation.x = -0.9;
-      holdSten(0.02, 0.28, 0.24, -0.6);
-    } else if (pose === "prone" || pose === "dead") {
-      // lying flat, face down: crawling with the Sten ahead, or dead with arms flung out
-      if (pose === "prone") {
-        AR.sh.rotation.set(-2.7, 0, -0.25); AR.el.rotation.x = 0.5;
-        AL.sh.rotation.set(-2.8, 0, 0.3); AL.el.rotation.x = 0.4;
-        L.hip.rotation.set(0, 0, 0.12); R.hip.rotation.set(-0.3, 0, -0.08); R.knee.rotation.x = 0.8;
-        if (!de) holdSten(0.02, 0.95, 0.05, -PI / 2);
-        head.rotation.x = -0.6;
+      if (grip === "pistol") {
+        // the pistol held up by his shoulder, the other arm swinging back
+        AR.sh.rotation.set(-0.35, 0, -0.1); AR.el.rotation.x = -1.6;
+        AL.sh.rotation.set(0.6, 0, 0.15); AL.el.rotation.x = -0.6;
+        inHand(AR, small());
+      } else if (grip === "knife") {
+        // pumping his arms, the knife in his fist
+        AR.sh.rotation.set(0.55, 0, -0.1); AR.el.rotation.x = -0.9;
+        AL.sh.rotation.set(-0.85, 0, 0.2); AL.el.rotation.x = -1.1;
+        inHand(AR, small());
       } else {
-        AR.sh.rotation.set(-1.4, 0, -0.9); AR.el.rotation.x = -0.3;
-        AL.sh.rotation.set(-0.3, 0, 1.2);
-        L.hip.rotation.z = 0.3; R.hip.rotation.z = -0.15;
-        head.rotation.set(0, 0.9, 0.3);
+        // the gun across his body
+        AR.sh.rotation.set(-0.5, 0, -0.1); AR.el.rotation.x = -1.2;
+        AL.sh.rotation.set(-0.9, 0, 0.3); AL.el.rotation.x = -0.9;
+        holdLong(0.02, 0.28, 0.24, -0.6);
+      }
+    } else if (pose === "prone") {
+      // lying flat, face down, but up on his elbows with his head up, his weapon ahead in his hands (Steve, v22)
+      torso.rotation.x = -0.45;
+      // upper arms down to the ground, forearms flat along it
+      AR.sh.rotation.set(-1.42, 0, -0.15); AR.el.rotation.x = -1.27;
+      AL.sh.rotation.set(-1.42, 0, 0.15); AL.el.rotation.x = -1.27;
+      L.hip.rotation.set(0, 0, 0.12); R.hip.rotation.set(-0.3, 0, -0.08); R.knee.rotation.x = 0.8;
+      // chin up, looking ahead
+      head.rotation.x = -0.85;
+      if (!de) {
+        const gun = grip === "long" ? (weapon === "delisle" ? deLisle() : stenSilenced()) : small();
+        inHand(AR, gun);
       }
       body.rotation.x = PI / 2;
       body.position.set(0, 0.14, -0.85);
+    } else if (pose === "dead") {
+      // dead: flat on his back, arms flung out and legs spread, so you can tell him from a man lying low (Steve, v22)
+      L.hip.rotation.set(0, 0, -0.42); L.knee.rotation.x = 0.25;
+      R.hip.rotation.set(0, 0, 0.36); R.knee.rotation.x = 0.1;
+      AL.sh.rotation.set(-0.2, 0, -1.35); AL.el.rotation.x = -0.4;
+      AR.sh.rotation.set(0.1, 0, 1.1); AR.el.rotation.x = -0.2;
+      head.rotation.set(-0.15, 0.7, 0);
+      body.rotation.x = -PI / 2;
+      body.position.set(0, 0.14, 0.85);
     }
     root.traverse(o => { if (o.isMesh) o.castShadow = true; });
     return root;
   }
 
   // A man on his base, ready for the board
-  function figure(side, pose) {
+  function figure(side, pose, kit) {
     const g = new THREE.Group();
-    const man = soldier(side, pose);
+    const man = soldier(side, pose, kit);
     man.scale.setScalar(FIGURE_SCALE);
     if (pose !== "dead") {
       g.add(base(side));
@@ -488,5 +631,5 @@ var Models = (function () {
     return inst;
   }
 
-  return { FIGURE_SCALE, BASE_TOP, std, mesh, textures, groundTexture, soldier, figure, base, barrackHut, crate, pine, post, wire, wireMat, tufts };
+  return { FIGURE_SCALE, BASE_TOP, std, mesh, textures, groundTexture, soldier, figure, kitOfMan, kitOfGuard, base, barrackHut, crate, pine, post, wire, wireMat, tufts };
 })();

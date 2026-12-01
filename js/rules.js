@@ -433,13 +433,52 @@ var Rules = (function () {
     return seen;
   }
 
-  // The squares walked to get to (c, r), not counting the start
+  // The squares walked to get to (c, r), not counting the start: the straightest of the shortest ways there
   function pathFrom(reach, c, r) {
+    const end = reach.get(key(c, r));
+    if (!end) return [];
+    // the start is the square he was on (no step before it)
+    const start = [...reach.values()].find(n => !n.prev);
+    // how many steps each square is from the start
+    const stepsTo = (nc, nr) => {
+      const n = reach.get(key(nc, nr));
+      return n ? n.d : -1;
+    };
+    return straightest(stepsTo, start.c, start.r, c, r);
+  }
+
+  // Of all the shortest ways from (sc, sr) to (tc, tr), the one that keeps closest to the straight line between them,
+  // so a man walks straight unless something is in the way (Steve, v22: no zig-zagging).
+  // stepsTo(c, r): how many steps that square is from the start (-1 if it can't be reached).
+  // Works back from the end: each step goes to a square one step nearer the start, the one nearest the line.
+  function straightest(stepsTo, sc, sr, tc, tr) {
     const path = [];
-    let node = reach.get(key(c, r));
-    while (node && node.prev) {
-      path.unshift([node.c, node.r]);
-      node = reach.get(node.prev);
+    // the line from start to end, for measuring how far off it a square is
+    const lx = tc - sc, ly = tr - sr;
+    const len = Math.hypot(lx, ly) || 1;
+    const offLine = (c, r) => Math.abs(lx * (r - sr) - ly * (c - sc)) / len;
+    let c = tc, r = tr;
+    let d = stepsTo(c, r);
+    while (d > 0) {
+      path.unshift([c, r]);
+      let best = null;
+      let bestOff = Infinity;
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          if (!dx && !dy) continue;
+          const pc = c + dx, pr = r + dy;
+          // only a square one step nearer the start
+          if (stepsTo(pc, pr) !== d - 1) continue;
+          // no squeezing diagonally between two solid squares
+          if (dx && dy && blocksMove(c + dx, r) && blocksMove(c, r + dy)) continue;
+          // the one nearest the line (a straight step wins a tie with a diagonal)
+          const off = offLine(pc, pr) + (dx && dy ? 0.001 : 0);
+          if (off < bestOff) { best = [pc, pr]; bestOff = off; }
+        }
+      }
+      if (!best) break;
+      [c, r] = best;
+      d -= 1;
     }
     return path;
   }
@@ -632,6 +671,8 @@ var Rules = (function () {
   // The commandos: actions (one a turn)
   // =====================================================================
   const canAct = (st, m) => !!m && m.alive && !m.acted && st.phase === "commandos" && !st.over;
+  // A man who has moved and acted is done for this turn (Steve, v22: his marker, chip and name go grey)
+  const isDone = m => !!m && m.alive && !!m.moved && !!m.acted;
 
   // Who a man could knife from where he stands
   // Every roll can fail: a 1 always does (Steve, 2026-11-30)
@@ -695,6 +736,8 @@ var Rules = (function () {
       papers: act && ((atDoor && st.papers.where === "safe") || onPapers),
       charge: act && m.charge && byDish && !st.charge,
       drag: !m.dragging && !m.moved && body ? body.id : null,
+      // a body beside him that he can't take hold of because he has already moved (v22: the menu says why)
+      dragLater: !m.dragging && m.moved && body ? body.id : null,
       drop: !!m.dragging,
       stone: act,
       overwatch: act && !!m.weapon,
@@ -980,8 +1023,9 @@ var Rules = (function () {
   function guardPath(st, g, tc, tr, max, near) {
     const goal = (c, r) => near ? Math.max(Math.abs(c - tc), Math.abs(r - tr)) <= 1 : (c === tc && r === tr);
     if (goal(g.c, g.r)) return [];
+    // how many steps each square is from him, out until the goal is found
     const seen = new Map();
-    seen.set(key(g.c, g.r), null);
+    seen.set(key(g.c, g.r), 0);
     const queue = [[g.c, g.r]];
     let found = null;
     while (queue.length && !found) {
@@ -992,19 +1036,16 @@ var Rules = (function () {
           const nc = c + dx, nr = r + dy;
           if (seen.has(key(nc, nr)) || blocksMove(nc, nr) || occupied(st, nc, nr, g)) continue;
           if (dx && dy && blocksMove(c + dx, r) && blocksMove(c, r + dy)) continue;
-          seen.set(key(nc, nr), key(c, r));
-          if (goal(nc, nr)) found = key(nc, nr);
+          seen.set(key(nc, nr), seen.get(key(c, r)) + 1);
+          if (goal(nc, nr)) found = [nc, nr];
           queue.push([nc, nr]);
         }
       }
     }
     if (!found) return [];
-    const path = [];
-    let k = found;
-    while (k && k !== key(g.c, g.r)) {
-      path.unshift(k.split(",").map(Number));
-      k = seen.get(k);
-    }
+    // the straightest way there, like the commandos (every square nearer him than the goal is in the map by now)
+    const stepsTo = (c, r) => (seen.has(key(c, r)) ? seen.get(key(c, r)) : -1);
+    const path = straightest(stepsTo, g.c, g.r, found[0], found[1]);
     return path.slice(0, max);
   }
 
@@ -1358,7 +1399,7 @@ var Rules = (function () {
     knife, shoot, takePapers, setCharge, drag, drop, endTurn,
     reachByPace, paceFor, previewAt, moveAt,
     snapshot, throwStone, stoneCells, previewStone, overwatch, dawnLight, clock, freeze, freezeNeed, binoculars, forecast, chance, hearers, moveNeed,
-    canSee, inBeam, inLamp, isLit, blocksSight, blocksMove, isOutside, eye, alertLevel,
+    isDone, canSee, inBeam, inLamp, isLit, blocksSight, blocksMove, isOutside, eye, alertLevel,
     angleTo, centre,
     _test: { alert, lookAround, bodiesCheck, noise, guard, man }
   };

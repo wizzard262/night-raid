@@ -1,7 +1,7 @@
 // Night Raid: start-up, the bottom bar, the menu on a man, clicks, keys and the turn flow.
 // Layout (Steve, 2026-11-30, v20): everything but the board is in a column down the left; the board fills the rest,
 // and every order is on a menu in the top left corner, with a thin pointer to the man you click.
-const VERSION = 21;
+const VERSION = 22;
 
 var Game = (function () {
   const D = DATA;
@@ -31,6 +31,8 @@ var Game = (function () {
   function newGame() {
     st = Rules.newGame(Date.now() & 0xffffffff);
     selected = "D";
+    picked = null;
+    shownOnCard = "";
     mode = null;
     hoverCell = null;
     evDone = st.events.length;
@@ -102,9 +104,27 @@ var Game = (function () {
   }
 
   // =====================================================================
-  // The info card (Steve, v21): a picture of whoever the mouse is on (or the selected man), and all about him
+  // The info card (Steve, v21; v22: by clicking): a picture of whoever you last clicked (or the selected man),
+  // and all about him. It bounces when it changes to someone else
   // =====================================================================
-  let infoOn = null;   // the squad chip the mouse is on, if any: a man's id
+  let picked = null;        // the man or guard last clicked: { kind: "man" or "guard", id }
+  let shownOnCard = "";     // who the card shows now ("man:A", "guard:3"), so it bounces only when that changes
+
+  // Clicking a man or guard: Hedgerow's pick-up sound, he hops on his base, and his card comes up
+  function pick(kind, id) {
+    picked = { kind, id };
+    Sound.play("select");
+    Board.bounce(kind, id);
+    renderInfo();
+  }
+
+  // Is the one picked still on the board?
+  function pickedAlive() {
+    if (!picked) return false;
+    if (picked.kind === "man") return !!(man(picked.id) && man(picked.id).alive);
+    const g = st.guards.find(x => x.id === picked.id);
+    return !!(g && g.state !== "dead");
+  }
 
   // Who is on a board square: a man, a guard (the tower guard on any of the tower's squares), or nobody
   function figureAt(cell) {
@@ -120,14 +140,26 @@ var Game = (function () {
   function renderInfo() {
     const card = $("info");
     if (!st) { card.hidden = true; return; }
-    // the man or guard the mouse is on; else the selected man
-    let who = infoOn ? { kind: "man", id: infoOn } : figureAt(hoverCell);
+    // the man or guard last clicked; else (or once he's dead) the selected man
+    let who = pickedAlive() ? picked : null;
     if (!who && selected) who = { kind: "man", id: selected };
     const html = who ? (who.kind === "man" ? manCard(man(who.id)) : guardCard(st.guards.find(g => g.id === who.id))) : "";
-    if (!html) { card.hidden = true; return; }
-    card.className = "info" + (who.kind === "guard" ? " de" : "");
+    if (!html) { card.hidden = true; shownOnCard = ""; return; }
+    card.classList.add("info");
+    card.classList.toggle("de", who.kind === "guard");
     card.innerHTML = html;
     card.hidden = false;
+    // someone new on the card: it bounces, so you see it change
+    const key = who.kind + ":" + who.id;
+    if (key !== shownOnCard) bump(card);
+    shownOnCard = key;
+  }
+
+  // Play the card's bounce from the start (taking the class off and on again restarts it)
+  function bump(card) {
+    card.classList.remove("bump");
+    void card.offsetWidth;
+    card.classList.add("bump");
   }
 
   // A commando's card: his picture, role and weapon with its odds, and what he's doing now
@@ -156,7 +188,9 @@ var Game = (function () {
     if (m.dragging) now.push("dragging a body");
     if (carrier) now.push("carrying the papers");
     if (Rules.isOutside(m.c, m.r)) now.push("outside the wire");
-    return cardHtml(Board.portrait("uk", pose), m.name, m.role, `<span class="istate calm">${now[0]}</span> · ${now.slice(1).join(", ")}`, rows);
+    // his name greys out once he has moved and acted
+    const name = Rules.isDone(m) ? `${m.name}<span class="idone"> · done</span>` : m.name;
+    return cardHtml(Board.portrait("uk", pose, Models.kitOfMan(m)), name, m.role, `<span class="istate calm">${now[0]}</span> · ${now.slice(1).join(", ")}`, rows, Rules.isDone(m));
   }
 
   // A guard's card: his picture, his rifle, how worried he is and what that means, and how far he sees
@@ -176,7 +210,8 @@ var Game = (function () {
     rows.push(`<b>Sees</b> anyone within ${D.CLOSE + Rules.dawnLight(st)} squares, runners or lit men within ${D.MID}, ahead of him only; faces ${compass(g.face)}`);
     rows.push(`<b>Spots</b> a man moving in view: ${Rules.chance(D.SEEN_CLOSE)}% close up, ${Rules.chance(D.SEEN_FAR)}% further off`);
     const title = { calm: "Calm", suspicious: "Suspicious", alerted: "Alerted", hunting: "Hunting" }[state];
-    return cardHtml(Board.portrait("de", state === "alerted" || state === "hunting" ? "aim" : "guard"), g.name, g.tower ? "Up the watchtower" : (g.dog ? "Dog handler" : "Sentry"),
+    const kit = Models.kitOfGuard(g, st.guards.indexOf(g));
+    return cardHtml(Board.portrait("de", state === "alerted" || state === "hunting" ? "aim" : "guard", kit), g.name, g.tower ? "Up the watchtower" : (g.dog ? "Dog handler" : "Sentry"),
       `<span class="istate ${state}">${title}</span> · ${what}`, rows);
   }
 
@@ -187,10 +222,10 @@ var Game = (function () {
     return names[i];
   }
 
-  // The card itself: picture on the left, words on the right
-  function cardHtml(img, name, role, status, rows) {
+  // The card itself: picture on the left, words on the right; done greys his name
+  function cardHtml(img, name, role, status, rows, done) {
     return `<img src="${img}" alt="">
-      <div class="itext"><div class="iname">${name}</div><div class="irole">${role}</div>
+      <div class="itext"><div class="iname${done ? " done" : ""}">${name}</div><div class="irole">${role}</div>
       <div>${status}</div>${rows.map(r => `<div class="irow">${r}</div>`).join("")}</div>`;
   }
 
@@ -342,15 +377,18 @@ var Game = (function () {
         if (m.overwatch) tags.push('<i class="watch">watching</i>');
         if (m.frozen) tags.push('<i class="out">frozen</i>');
       }
-      return `<button type="button" class="man${m.id === selected ? " sel" : ""}${m.alive ? "" : " gone"}" data-id="${m.id}" ${m.alive ? "" : "disabled"}>
+      // a man who has moved and acted goes grey (Steve, v22)
+      return `<button type="button" class="man${m.id === selected ? " sel" : ""}${m.alive ? "" : " gone"}${Rules.isDone(m) ? " done" : ""}" data-id="${m.id}" ${m.alive ? "" : "disabled"}>
         <span class="tok">${m.id}</span>
         <span class="who"><b>${m.name}</b><span>${m.role} · ${w}</span><span class="tags">${tags.join("")}</span></span></button>`;
     }).join("");
     [...$("squad").querySelectorAll(".man")].forEach(b => {
-      b.addEventListener("click", () => { select(b.dataset.id); openMenu(); });
-      // the mouse on his chip: his card
-      b.addEventListener("mouseenter", () => { infoOn = b.dataset.id; renderInfo(); });
-      b.addEventListener("mouseleave", () => { infoOn = null; renderInfo(); });
+      b.addEventListener("click", () => {
+        // his card, the pick-up sound and a hop, then his orders
+        pick("man", b.dataset.id);
+        select(b.dataset.id);
+        openMenu();
+      });
     });
 
     // the log
@@ -424,6 +462,8 @@ var Game = (function () {
       if (a.papers) acts.push(["papers", "📄 Take the papers", heardText(m, D.PAPERS_NOISE, "the safe door")]);
       if (a.charge) acts.push(["charge", "💣 Set the charge", "goes off when you're clear"]);
       if (a.drag) acts.push(["drag", "Drag the body", "crawl only"]);
+      // beside a body but he has already moved: he takes hold before he moves, so next turn
+      if (a.dragLater) parts.push('<div class="mnote">Beside a body: he can drag it next turn. Take hold of it before he moves</div>');
       if (a.drop) acts.push(["drop", "Drop the body", ""]);
       acts.forEach(([id, label, note]) => parts.push(`<button type="button" data-act="${id}"><b>${label}</b><span>${note}</span></button>`));
       if (!acts.length && m.moved) parts.push('<div class="mnote">' + (m.acted ? "Nothing more this turn" : "Nothing to do here") + "</div>");
@@ -724,6 +764,8 @@ var Game = (function () {
     if (!m || !m.alive) return;
     if (selected !== id) mode = null;
     selected = id;
+    // his card comes up too (a guard clicked since stays until then)
+    picked = { kind: "man", id };
     refresh();
   }
 
@@ -769,7 +811,13 @@ var Game = (function () {
   }
 
   function onCell(cell) {
-    if (!st || st.over || busy || Board.moving()) return;
+    if (!st || st.over) return;
+    // while the guards move, a click on a man or guard still brings up his card
+    if (busy || Board.moving()) {
+      const who = figureAt(cell);
+      if (who) pick(who.kind, who.id);
+      return;
+    }
     // picking where to throw a stone
     if (mode === "stone") {
       if (Rules.throwStone(st, selected, cell.c, cell.r)) { mode = null; afterChange(); }
@@ -792,8 +840,15 @@ var Game = (function () {
     const m = st.squad.find(x => x.alive && x.c === cell.c && x.r === cell.r);
     if (m) {
       if (m.id === selected && menuOpen) { closeMenu(); return; }
+      pick("man", m.id);
       select(m.id);
       openMenu();
+      return;
+    }
+    // clicking a guard brings up his card; the man's menu stays open
+    const who = figureAt(cell);
+    if (who && who.kind === "guard") {
+      pick("guard", who.id);
       return;
     }
     // otherwise walk there
@@ -812,7 +867,6 @@ var Game = (function () {
   function onHover(cell) {
     hoverCell = cell;
     if (!busy) refreshOverlay();
-    renderInfo();
   }
 
   function endTurn() {

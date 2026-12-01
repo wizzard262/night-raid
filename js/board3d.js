@@ -138,14 +138,16 @@ var Board = (function () {
   // =====================================================================
   // Figures
   // =====================================================================
-  // Change a man's model when his pose changes (painted miniatures on flocked bases, js/models.js)
-  function setModel(e, side, pose, manId) {
-    if (e.pose === pose) return;
+  // Change a man's model when his pose changes (painted miniatures on flocked bases, js/models.js);
+  // kit is the weapon in his hands and which pose for it (Models.kitOfMan, Models.kitOfGuard)
+  function setModel(e, side, pose, manId, kit) {
+    const look = pose + ":" + (kit ? kit.weapon + kit.variant : "");
+    if (e.pose === look) return;
     if (e.model) e.fig.remove(e.model);
-    e.model = Models.figure(side, pose);
+    e.model = Models.figure(side, pose, kit);
     if (manId) e.model.traverse(o => { o.userData.manId = manId; });
     e.fig.add(e.model);
-    e.pose = pose;
+    e.pose = look;
   }
 
   function dogFigure(color) {
@@ -395,6 +397,27 @@ var Board = (function () {
     return e;
   }
 
+  // A picked man or guard hops on his base, like Hedgerow's pieces (Steve, v22)
+  const HOP = { height: 0.12, time: 0.34 };   // how high (squares) and how long (seconds)
+  let hop = null;                             // { ent, t }: the figure hopping now
+  function bounce(kind, id) {
+    const e = ents[(kind === "man" ? "m" : "g") + id];
+    if (!e || !e.model) return;
+    // one at a time: a hop still going lands at once
+    if (hop && hop.ent.model) hop.ent.model.position.y = 0;
+    hop = { ent: e, t: 0 };
+  }
+  // Lift the hopping figure for this frame
+  function updateHop(dt) {
+    if (!hop) return;
+    hop.t += dt;
+    const model = hop.ent.model;
+    const k = hop.t / HOP.time;
+    // landed (or his model changed under him): back on the table
+    if (!model || k >= 1) { if (model) model.position.y = 0; hop = null; return; }
+    model.position.y = HOP.height * Math.sin(Math.PI * k);
+  }
+
   function dropEnt(id) {
     const e = ents[id];
     if (!e) return;
@@ -408,14 +431,14 @@ var Board = (function () {
     return "bb" + id.slice(1);
   }
 
-  // He topples forward where he stood; his body only shows once he's down
+  // He topples over backwards where he stood (he ends on his back, Steve v22); his body only shows once he's down
   function startFall(id, body) {
     const e = ents[id];
     delete ents[id];
     // his alert icon and letter go at once
     if (e.icon) e.fig.remove(e.icon);
     if (e.tag) e.fig.remove(e.tag);
-    // tip him forward, on his own heading
+    // tip him backwards, on his own heading
     e.fig.rotation.order = "YXZ";
     // the body waits for him to land
     body.fig.visible = false;
@@ -431,7 +454,7 @@ var Board = (function () {
       // how far over he is: 0 standing, 1 flat
       const k = Math.max(0, Math.min(1, f.t / FALL_TIME));
       // speeding up as he goes, like a real fall
-      f.fig.rotation.x = k * k * Math.PI / 2;
+      f.fig.rotation.x = -k * k * Math.PI / 2;
       // down: the body takes his place, with a thud
       if (k >= 1) {
         scene.remove(f.fig);
@@ -730,18 +753,25 @@ var Board = (function () {
     // the squad
     st.squad.forEach(m => {
       if (!m.alive) return;
+      // his own weapon in his hands
       const id = "m" + m.id;
       live.add(id);
       let e = ents[id];
       if (!e) {
         e = makeEnt(id, new THREE.Group(), m.c, m.r, 0, m.moveSeq);
-        e.tag = label(m.id, { color: "#0e1210", bg: "#8fc76f", circle: true, h: 0.36, font: '700 42px "Barlow Condensed", sans-serif' });
+      }
+      // his marker: green, or grey once he has moved and acted (Steve, v22)
+      const done = Rules.isDone(m);
+      if (!e.tag || e.tagDone !== done) {
+        if (e.tag) e.fig.remove(e.tag);
+        e.tag = label(m.id, { color: "#0e1210", bg: done ? "#6f7670" : "#8fc76f", circle: true, h: 0.36, font: '700 42px "Barlow Condensed", sans-serif' });
+        e.tagDone = done;
         e.fig.add(e.tag);
       }
       routeEnt(e, m);
       e.face = m.face;
       const pose = m.dragging ? "prone" : poseOf[m.pace];
-      setModel(e, "uk", pose, m.id);
+      setModel(e, "uk", pose, m.id, Models.kitOfMan(m));
       e.tag.position.y = tagHeight[pose];
       // the papers ride above whoever carries them
       const carrying = st.papers.where === "carried" && st.papers.carrier === m.id;
@@ -767,7 +797,7 @@ var Board = (function () {
     });
 
     // the guards
-    st.guards.forEach(g => {
+    st.guards.forEach((g, i) => {
       if (g.state === "dead") return;
       const id = "g" + g.id;
       live.add(id);
@@ -782,7 +812,7 @@ var Board = (function () {
         e.fig.add(e.tag);
       }
       // rifle slung while calm or wondering; at the shoulder once he has seen you
-      setModel(e, "de", (g.state === "alerted" || g.state === "hunting") ? "aim" : "guard");
+      setModel(e, "de", (g.state === "alerted" || g.state === "hunting") ? "aim" : "guard", null, Models.kitOfGuard(g, i));
       if (!g.tower) routeEnt(e, g);
       e.face = g.face;
       setIcon(e, g.state, 1.7);
@@ -1158,6 +1188,7 @@ var Board = (function () {
     updateLunges(dt);
     updateSpeeches(dt);
     updateShots(dt);
+    updateHop(dt);
 
     updateRoofs();
     renderer.render(scene, camera);
@@ -1171,8 +1202,8 @@ var Board = (function () {
   // =====================================================================
   const portraits = {};
   let portraitKit = null;
-  function portrait(side, pose) {
-    const k = side + ":" + pose;
+  function portrait(side, pose, kit) {
+    const k = side + ":" + pose + ":" + (kit ? kit.weapon + kit.variant : "");
     if (portraits[k]) return portraits[k];
     // a small renderer of its own, with a little studio: a soft light all round and a key light from the front left
     if (!portraitKit) {
@@ -1184,12 +1215,12 @@ var Board = (function () {
       key.position.set(-1, 2, 2);
       sc.add(key);
       const cam = new THREE.PerspectiveCamera(26, PORTRAIT_W / PORTRAIT_H, 0.1, 20);
-      cam.position.set(0.55, 0.75, 2.1);
-      cam.lookAt(0, 0.42, 0);
+      cam.position.set(0.6, 0.8, 2.35);
+      cam.lookAt(0, 0.45, 0);
       portraitKit = { r, sc, cam };
     }
     // the figure on its base, turned three-quarters to the camera
-    const fig = Models.figure(side, pose);
+    const fig = Models.figure(side, pose, kit);
     fig.rotation.y = 0.5;
     portraitKit.sc.add(fig);
     portraitKit.r.render(portraitKit.sc, portraitKit.cam);
@@ -1255,7 +1286,7 @@ var Board = (function () {
   }
 
   return {
-    init, sync, setOverlay, flash, ripple, setView, isTop, moving, resize, hidePapersLabel, screenPos, throwStone, lunge, speak, muzzle, portrait,
+    init, sync, setOverlay, flash, ripple, setView, isTop, moving, resize, hidePapersLabel, screenPos, throwStone, lunge, speak, muzzle, portrait, bounce,
     onThud: fn => { handlers.thud = fn; },
     onTurn: fn => { handlers.turn = fn; },
     onClick: fn => { handlers.click = fn; },

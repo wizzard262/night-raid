@@ -754,6 +754,92 @@ test("clicking a square walks there at that square's pace; the hover preview cha
   assert.strictEqual(Rules.reachByPace(st, T.man(st, "A")).size, 0, "he has moved: nowhere else this turn");
 });
 
+// ---- Dragging (v22: why you sometimes can't) ----
+test("dragging: only before he moves; once he has moved the menu says next turn", () => {
+  const st = game();
+  clearSquad(st, ["D"]);
+  place(st, "D", 3, 11, "crawl");
+  st.bodies.push({ id: "b9", c: 4, r: 11, kind: "guard" });
+  assert.strictEqual(Rules.actions(st, "D").drag, "b9", "beside the body, not yet moved: he can drag it");
+  T.man(st, "D").moved = true;
+  const a = Rules.actions(st, "D");
+  assert.strictEqual(a.drag, null, "he has moved: not this turn");
+  assert.strictEqual(a.dragLater, "b9", "the menu tells him why");
+});
+
+// ---- Walking straight (Steve, v22: no zig-zag unless something is in the way) ----
+// A man alone on open ground (the rest of the squad parked out of the way)
+function openGround() {
+  const st = game();
+  clearSquad(st, ["D"]);
+  place(st, "D", 3, 9, "run");
+  return st;
+}
+
+test("walking straight: along a row he stays on the row", () => {
+  const st = openGround();
+  const path = Rules.pathFrom(Rules.reachable(st, T.man(st, "D")), 7, 9);
+  assert.strictEqual(JSON.stringify(path), JSON.stringify([[4, 9], [5, 9], [6, 9], [7, 9]]));
+});
+
+test("walking straight: up a column he stays in the column", () => {
+  const st = openGround();
+  const path = Rules.pathFrom(Rules.reachable(st, T.man(st, "D")), 3, 6);
+  assert.strictEqual(JSON.stringify(path), JSON.stringify([[3, 8], [3, 7], [3, 6]]));
+});
+
+test("walking straight: a slant keeps close to the line, never more than half a square off", () => {
+  const st = openGround();
+  const reach = Rules.reachable(st, T.man(st, "D"));
+  const [tc, tr] = [7, 11];
+  const path = Rules.pathFrom(reach, tc, tr);
+  assert.strictEqual(path.length, 4);
+  const lx = tc - 3, ly = tr - 9, len = Math.hypot(lx, ly);
+  path.forEach(([c, r]) => assert.ok(Math.abs(lx * (r - 9) - ly * (c - 3)) / len <= 0.5, "off the line at " + c + "," + r));
+});
+
+test("walking straight: he goes round a guard in the way", () => {
+  const st = openGround();
+  place(st, "D", 3, 12, "run");
+  // Sentry 1 stands at 6,12
+  const path = Rules.pathFrom(Rules.reachable(st, T.man(st, "D")), 8, 12);
+  assert.ok(!path.some(([c, r]) => c === 6 && r === 12), "not through the guard");
+  assert.strictEqual(path.length, 5, "still the shortest way");
+});
+
+// ---- Done for the turn (Steve, v22: his marker, chip and name go grey) ----
+test("done: a man is done only once he has moved and acted", () => {
+  const st = game();
+  const d = T.man(st, "D");
+  assert.strictEqual(Rules.isDone(d), false, "ready");
+  d.moved = true;
+  assert.strictEqual(Rules.isDone(d), false, "moved only: he can still act");
+  d.moved = false;
+  d.acted = true;
+  assert.strictEqual(Rules.isDone(d), false, "acted only: he can still move");
+  d.moved = true;
+  assert.strictEqual(Rules.isDone(d), true, "moved and acted");
+});
+
+test("done: freezing makes him done; a dead man is never done", () => {
+  const st = game();
+  clearSquad(st, ["D"]);
+  assert.ok(Rules.freeze(st, "D"));
+  assert.strictEqual(Rules.isDone(T.man(st, "D")), true);
+  const a = T.man(st, "A");
+  a.moved = a.acted = true;
+  a.alive = false;
+  assert.strictEqual(Rules.isDone(a), false);
+});
+
+test("done: a new turn makes everyone ready again", () => {
+  const st = game();
+  const d = T.man(st, "D");
+  d.moved = d.acted = true;
+  Rules.endTurn(st);
+  if (d.alive) assert.strictEqual(Rules.isDone(d), false);
+});
+
 // ---- run ----
 const only = process.argv[2] || "";
 let pass = 0, fail = 0;
