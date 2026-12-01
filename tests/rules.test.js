@@ -796,6 +796,25 @@ test("dragging: after moving it takes his action and gives a second move, crawli
   assert.strictEqual(Rules.isDone(d), true);
 });
 
+test("dragging: at the end of the move he lets go, and can take hold again next turn", () => {
+  const st = besideBody();
+  const d = T.man(st, "D");
+  assert.ok(Rules.drag(st, "D"));
+  const b = st.bodies.find(x => x.id === "b9");
+  assert.ok(Rules.moveAt(st, "D", 2, 11).ok !== false);
+  assert.strictEqual(d.dragging, null, "let go at the end of the move");
+  assert.deepStrictEqual([b.c, b.r], [3, 11], "the body stays one square behind him");
+  // still his action left, but not another drag this turn
+  const a = Rules.actions(st, "D");
+  assert.strictEqual(a.drag, null, "not again this turn");
+  assert.strictEqual(a.dragLater, "b9", "the menu says next turn");
+  // next turn he can
+  st.guards.forEach(g => { g.state = "dead"; });
+  st.dog.alive = false;
+  Rules.endTurn(st);
+  assert.strictEqual(Rules.actions(st, "D").drag, "b9");
+});
+
 test("dragging: moved and acted, the menu says next turn", () => {
   const st = besideBody();
   const d = T.man(st, "D");

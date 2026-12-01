@@ -132,7 +132,7 @@ var Rules = (function () {
       squad: D.squad.map(m => ({
         id: m.id, name: m.name, role: m.role, weapon: m.weapon, knife: m.knife || 0, charge: !!m.charge, binoculars: !!m.binoculars,
         c: m.c, r: m.r, pace: "sneak", moved: false, acted: false, alive: true,
-        dragging: null, overwatch: false, frozen: false, frozenRolls: {}, moveRolls: {}, path: [], moveSeq: 0, face: 0
+        dragging: null, draggedThisTurn: false, overwatch: false, frozen: false, frozenRolls: {}, moveRolls: {}, path: [], moveSeq: 0, face: 0
       }))
     };
     say(st, "Round 1. The wire is cut. Get the papers, set the charge, get out.", "info");
@@ -692,6 +692,12 @@ var Rules = (function () {
     m.path = walked.slice(stageFrom);
     m.moveSeq = firstSeq + stages + 1;
     if (body) body.moveSeq++;
+    // he lets go of the body at the end of the move; he can take hold of it again next turn (Steve, v28)
+    if (body) {
+      m.dragging = null;
+      m.draggedThisTurn = true;
+      say(st, m.name + " leaves the body there. He can drag it again next turn.", "info");
+    }
     if (spotted) say(st, m.name + " is spotted and freezes.", "bad");
     checkEnd(st);
     return { ok: true, spotted };
@@ -766,10 +772,11 @@ var Rules = (function () {
       charge: act && m.charge && byDish && !st.charge,
       // take hold of a body: free before he moves; once he has moved it takes his action instead,
       // and gives him a second move, crawling with it (Steve, v22)
-      drag: !m.dragging && body && (!m.moved || act) ? body.id : null,
-      dragForAction: !m.dragging && !!body && m.moved && act,
-      // a body beside him but he has moved and acted: next turn (the menu says why)
-      dragLater: !m.dragging && m.moved && !act && body ? body.id : null,
+      // once a turn: after a drag he leaves the body and can take hold again next turn (Steve, v28)
+      drag: !m.dragging && !m.draggedThisTurn && body && (!m.moved || act) ? body.id : null,
+      dragForAction: !m.dragging && !m.draggedThisTurn && !!body && m.moved && act,
+      // a body beside him but he can't take hold this turn (dragged already, or moved and acted): the menu says next turn
+      dragLater: !m.dragging && body && (m.draggedThisTurn || (m.moved && !act)) ? body.id : null,
       drop: !!m.dragging,
       stone: act,
       overwatch: act && !!m.weapon,
@@ -1388,6 +1395,7 @@ var Rules = (function () {
     st.squad.forEach(m => {
       m.moved = false;
       m.acted = false;
+      m.draggedThisTurn = false;
       m.overwatch = false;
       m.frozen = false;
       m.frozenRolls = {};

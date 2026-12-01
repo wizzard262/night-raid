@@ -271,3 +271,11 @@ Each of Steve's prompts about the game, in short, and what was done.
 - Now a **red frame on the ground** round the squares next to the dish shows exactly where he can stand (it turns green once the charge is set), with "CHARGE: sapper, from inside the red line" just below it (`flatFrame`, `dishSurround` in board3d.js)
 - Steve also asked: when can I shoot the light? Answered (no change): any man with a silenced gun (Ashby, Mackay, Rees; not Doyle) who hasn't acted, with the lamp in his gun's range and in clear sight; pick his gun and the lamp has its own bubble
 - Tests: 77 rule tests (2 new: the charge from next to the dish only, and only the sapper), 9 pointer and 7 kit tests pass; screenshots 28
+
+## 32. Let go of the body after a drag (v28)
+
+- Steve: after dragging a body we auto drop it; we can drag it again next go
+- At the end of a move with a body he lets go of it (it stays one square behind him) and the log says so
+- He can't take hold of it again that turn; his orders say "Beside a body: he can drag it next turn". Next turn he can (free before he moves, or as his action after moving, as before) (`draggedThisTurn` in rules.js)
+- So a body moves at most one crawl a turn
+- Tests: 78 rule tests (1 new), 9 pointer and 7 kit tests pass; screenshots 29
