@@ -1,7 +1,7 @@
 // Night Raid: start-up, the bottom bar, the menu on a man, clicks, keys and the turn flow.
 // Layout (Steve, 2026-11-30, v20): everything but the board is in a column down the left; the board fills the rest,
 // and every order is on a menu in the top left corner, with a thin pointer to the man you click.
-const VERSION = 24;
+const VERSION = 25;
 
 var Game = (function () {
   const D = DATA;
@@ -24,6 +24,7 @@ var Game = (function () {
   let evDone = 0;         // how many of st.events have been shown
   let busy = false;       // true while the guards' turn plays out
   let reopenAfterMove = false;
+  let movesHidden = false; // a click on empty ground hides his move squares until a man is clicked (Steve, v25)
 
   // =====================================================================
   // Starting and ending
@@ -32,6 +33,7 @@ var Game = (function () {
     st = Rules.newGame(Date.now() & 0xffffffff);
     selected = "D";
     picked = null;
+    movesHidden = false;
     shownOnCard = "";
     mode = null;
     hoverCell = null;
@@ -699,9 +701,15 @@ var Game = (function () {
     if (!st) return;
     const m = man(selected);
     const opts = {};
-    if (m && m.alive) opts.selected = { c: m.c, r: m.r };
     // binoculars used this turn: ghosts of the guards' next move (worked out again as your men move)
     if (!busy) opts.ghosts = Rules.forecast(st);
+    // clicked off him onto empty ground: no ring, no move squares, until a man is clicked again
+    if (movesHidden && !mode) {
+      tip(busy ? "Watch the guards…" : "Click a man for his orders.");
+      Board.setOverlay(opts);
+      return;
+    }
+    if (m && m.alive) opts.selected = { c: m.c, r: m.r };
 
     // picking where to throw a stone: amber squares, and who would hear it land
     if (mode === "stone" && m) {
@@ -773,6 +781,8 @@ var Game = (function () {
     if (!m || !m.alive) return;
     if (selected !== id) mode = null;
     selected = id;
+    // his move squares show again
+    movesHidden = false;
     // his card comes up too (a guard clicked since stays until then)
     picked = { kind: "man", id };
     refresh();
@@ -860,8 +870,8 @@ var Game = (function () {
       pick("guard", who.id);
       return;
     }
-    // otherwise walk there
-    if (Rules.previewAt(st, selected, cell.c, cell.r)) {
+    // otherwise walk there (only onto a move square he can see)
+    if (!movesHidden && Rules.previewAt(st, selected, cell.c, cell.r)) {
       closeMenu();
       Rules.moveAt(st, selected, cell.c, cell.r);
       hoverCell = null;
@@ -869,8 +879,12 @@ var Game = (function () {
       afterChange();
       return;
     }
-    // a click on nothing closes the menu
+    // a click on empty ground: his menu closes and his move squares go, so the light and the sight cones show
+    // (Steve, v25)
     closeMenu();
+    movesHidden = true;
+    hoverCell = null;
+    refreshOverlay();
   }
 
   function onHover(cell) {

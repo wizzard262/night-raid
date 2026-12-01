@@ -9,6 +9,10 @@ var Board = (function () {
   // the squares a man can reach, by pace
   const PACE_COL = { crawl: 0x8fc76f, sneak: 0xe6d15a, run: 0xec8a3a };
 
+  // What's drawn on top of what on the ground (Steve, v25: the move squares mustn't hide the light or the sight cones):
+  // the move squares first, then the lamp's pool and the searchlight, then the guards' sight cones
+  const LAYER = { tiles: 1, light: 2, cones: 3 };
+
   const COL = {
     ground: 0x1a231c, yard: 0x222b23, hutWall: 0x3b423c, roof: 0x4a3f36, crate: 0x4a3e2a,
     tommy: 0x8fc76f, jerry: 0x8d949b, helmet: 0x4f5650, amber: 0xe9b13c, red: 0xe15c44,
@@ -44,6 +48,14 @@ var Board = (function () {
     m.rotation.x = -Math.PI / 2;
     m.position.y = y;
     return m;
+  }
+
+  // The edge of a flat shape, as a line on the ground (a sight cone's outline)
+  function flatOutline(points, color, opacity, y) {
+    const pts = points.map(([gx, gy]) => new THREE.Vector3(gx - COLS / 2, y, gy - ROWS / 2));
+    const geo = new THREE.BufferGeometry().setFromPoints(pts);
+    const mat = new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthWrite: false });
+    return new THREE.LineLoop(geo, mat);
   }
 
   function flatRing(inner, outer, color, opacity, x, z, y) {
@@ -107,12 +119,12 @@ var Board = (function () {
     return sp;
   }
 
-  function radialTexture(rgb) {
+  function radialTexture(rgb, middle) {
     const cv = document.createElement("canvas");
     cv.width = cv.height = 128;
     const ctx = cv.getContext("2d");
     const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-    g.addColorStop(0, `rgba(${rgb},0.55)`);
+    g.addColorStop(0, `rgba(${rgb},${middle || 0.55})`);
     g.addColorStop(1, `rgba(${rgb},0)`);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 128, 128);
@@ -257,11 +269,16 @@ var Board = (function () {
     const lampLight = new THREE.PointLight(COL.lamp, 1.6, 5, 2);
     lampLight.position.set(lx + 0.36, 1.8, lz);
     scene.add(lampLight);
-    const pool = new THREE.Mesh(new THREE.PlaneGeometry(D.lamp.r * 2.2, D.lamp.r * 2.2), new THREE.MeshBasicMaterial({ map: radialTexture("243,219,146"), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    // the pool: brighter (Steve, v25), drawn over the move squares, with a ring where the light stops
+    const pool = new THREE.Mesh(new THREE.PlaneGeometry(D.lamp.r * 2.2, D.lamp.r * 2.2), new THREE.MeshBasicMaterial({ map: radialTexture("243,219,146", 0.85), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     pool.rotation.x = -Math.PI / 2;
-    pool.position.set(lx, 0.02, lz);
+    pool.position.set(lx, 0.05, lz);
+    pool.renderOrder = LAYER.light;
     scene.add(pool);
-    lampParts = [bulb, lampLight, pool];
+    const poolEdge = flatRing(D.lamp.r - 0.07, D.lamp.r, COL.lamp, 0.55, lx, lz, 0.052);
+    poolEdge.renderOrder = LAYER.light;
+    scene.add(poolEdge);
+    lampParts = [bulb, lampLight, pool, poolEdge];
 
     // the alarm bell
     const [bc, br] = D.bell;
@@ -363,7 +380,7 @@ var Board = (function () {
   // =====================================================================
   const ents = {};          // id -> { fig, seq, queue, goal, face, tag, icon }
   let coneGroup, beamMesh, overlay, markers, papersMark, chargeMark;
-  const beamMat = () => new THREE.MeshBasicMaterial({ color: COL.lamp, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  const beamMat = () => new THREE.MeshBasicMaterial({ color: COL.lamp, transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
   let beamShown = D.searchlight.start;
   let conesDirty = true;
   const flashes = [];       // floating words
@@ -877,9 +894,16 @@ var Board = (function () {
       if (g.state === "dead" || g.tower) return;
       const col = g.state === "calm" ? 0xb8c0c6 : (g.state === "suspicious" ? COL.amber : COL.red);
       const ox = g.c + 0.5, oy = g.r + 0.5;
-      coneGroup.add(flatShape(conePts(ox, oy, g.face, D.SIGHT_HALF, D.MID + 0.5), col, 0.07, 0.025));
-      coneGroup.add(flatShape(conePts(ox, oy, g.face, D.SIGHT_HALF, D.CLOSE + Rules.dawnLight(st) + 0.5), col, 0.13, 0.03));
+      // how far he sees runners and lit men, and (stronger) how far he sees anyone; each with its edge drawn
+      // (Steve, v25: a bit more obvious, and over the move squares)
+      const far = conePts(ox, oy, g.face, D.SIGHT_HALF, D.MID + 0.5);
+      const near = conePts(ox, oy, g.face, D.SIGHT_HALF, D.CLOSE + Rules.dawnLight(st) + 0.5);
+      coneGroup.add(flatShape(far, col, 0.13, 0.055));
+      coneGroup.add(flatShape(near, col, 0.24, 0.058));
+      coneGroup.add(flatOutline(far, col, 0.45, 0.062));
+      coneGroup.add(flatOutline(near, col, 0.75, 0.064));
     });
+    coneGroup.children.forEach(c => { c.renderOrder = LAYER.cones; });
     // the dog's nose
     if (st.dog.alive) {
       coneGroup.add(flatRing(D.SMELL + 0.42, D.SMELL + 0.5, 0xb08a5c, 0.7, wx(st.dog.c), wz(st.dog.r), 0.04));
@@ -903,8 +927,8 @@ var Board = (function () {
       const paceMats = {};
       Object.keys(PACE_COL).forEach(p => {
         paceMats[p] = {
-          dark: new THREE.MeshBasicMaterial({ color: PACE_COL[p], transparent: true, opacity: 0.22, depthWrite: false }),
-          lit: new THREE.MeshBasicMaterial({ color: PACE_COL[p], transparent: true, opacity: 0.4, depthWrite: false })
+          dark: new THREE.MeshBasicMaterial({ color: PACE_COL[p], transparent: true, opacity: 0.2, depthWrite: false }),
+          lit: new THREE.MeshBasicMaterial({ color: PACE_COL[p], transparent: true, opacity: 0.3, depthWrite: false })
         };
       });
       o.reach.forEach(t => {
@@ -912,6 +936,7 @@ var Board = (function () {
         const m = new THREE.Mesh(tileGeo, t.lit ? mats.lit : mats.dark);
         m.rotation.x = -Math.PI / 2;
         m.position.set(wx(t.c), 0.045, wz(t.r));
+        m.renderOrder = LAYER.tiles;
         overlay.add(m);
       });
     }
@@ -1151,9 +1176,10 @@ var Board = (function () {
       let diff = lastState.beam - beamShown;
       beamShown += diff * Math.min(1, dt * 2.5);
       if (beamMesh) { coneGroup.parent.remove(beamMesh); beamMesh.geometry.dispose(); }
-      beamMesh = flatShape(conePts(D.searchlight.x, D.searchlight.y, beamShown, D.searchlight.half, D.searchlight.range), COL.lamp, 0.22, 0.04, true);
+      beamMesh = flatShape(conePts(D.searchlight.x, D.searchlight.y, beamShown, D.searchlight.half, D.searchlight.range), COL.lamp, 0.32, 0.052, true);
       beamMesh.material.dispose();
       beamMesh.material = sharedBeamMat;
+      beamMesh.renderOrder = LAYER.light;
       scene.add(beamMesh);
       const rad = beamShown * Math.PI / 180;
       spot.target.position.set(D.searchlight.x + Math.cos(rad) * 9 - COLS / 2, 0, D.searchlight.y + Math.sin(rad) * 9 - ROWS / 2);

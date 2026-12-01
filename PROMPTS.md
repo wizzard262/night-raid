@@ -243,3 +243,12 @@ Each of Steve's prompts about the game, in short, and what was done.
 - The target bubbles, menu, overwatch note, cards and How to play all give the new odds
 - Assumed: spotting and freezing rolls stay on the die for now (Steve's ask was about kills)
 - Tests: 75 rule tests (5 new; the kill tests now force a 1–100 roll with `st.forcePct`), 9 pointer and 7 kit tests pass; screenshots 25 (25-shoot-odds: the bubbles by distance)
+
+## 29. Click off a man to clear his squares; stronger light and sight cones (v25)
+
+- Steve: if we click off a man (any dead space that is not a move or on Germans), de-highlight the movement squares; they make the light and sight beams obscured. Make the light and sight cones a bit more obvious
+- **Clicking empty ground** (not a square he can move to, not a man, not a guard) closes his orders and hides his move squares and his white ring; the tip says "Click a man for his orders". Clicking a man (on the board or his chip) brings them back. While they're hidden, clicking a square doesn't walk him there (`movesHidden` in main.js)
+- **Sight cones** are about twice as strong, and each has its edge drawn as a line (the inner "sees anyone" cone brighter than the outer "runners and lit men" one)
+- **The lamp's pool** is brighter, with a ring where the light stops; **the searchlight's beam** is a little stronger
+- **Drawn on top**: the light and the cones are now drawn over the move squares (`LAYER` in board3d.js), and the move squares are a little fainter, so even with a man picked you can see them
+- Tests: 75 rule, 9 pointer and 7 kit tests pass; checked in the browser (clicking off hides them, a click on a hidden square doesn't walk, clicking him brings them back); screenshots 26 (26-squares-showing, 26-clicked-off)
