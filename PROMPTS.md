@@ -263,3 +263,11 @@ Each of Steve's prompts about the game, in short, and what was done.
 - Each step wobbles a little in pitch and loudness so they don't sound the same
 - Assumed: only our men (the guards walk quietly as before)
 - Tests: 75 rule, 9 pointer and 7 kit tests pass; checked in the browser that a crawl of 2 plays 2 rustles, a sneak of 3 plays 3 footfalls, a run of 7 plays 7 running steps; screenshots 27
+
+## 31. Where the sapper sets the charge (v27)
+
+- Steve: the sapper seems to be 4–5 squares from the target but can set the charge, is this correct?
+- The rule was right: he sets it from any square next to the radar dish (one square all round its 2×2 squares). The marker was wrong: the red "CHARGE (sapper)" ring floated 1.4 high and 1.6 squares north of the dish, so in the tilted view it looked 3–4 squares away from where he can set it
+- Now a **red frame on the ground** round the squares next to the dish shows exactly where he can stand (it turns green once the charge is set), with "CHARGE: sapper, from inside the red line" just below it (`flatFrame`, `dishSurround` in board3d.js)
+- Steve also asked: when can I shoot the light? Answered (no change): any man with a silenced gun (Ashby, Mackay, Rees; not Doyle) who hasn't acted, with the lamp in his gun's range and in clear sight; pick his gun and the lamp has its own bubble
+- Tests: 77 rule tests (2 new: the charge from next to the dish only, and only the sapper), 9 pointer and 7 kit tests pass; screenshots 28

@@ -888,6 +888,30 @@ test("walking straight: he goes round a guard in the way", () => {
   assert.strictEqual(path.length, 5, "still the shortest way");
 });
 
+// ---- Setting the charge (v27: the red frame round the dish shows where) ----
+test("the charge: the sapper sets it from any square next to the dish, not from 2 away", () => {
+  const D = Rules.D;
+  const cols = D.dish.map(([c]) => c), rows = D.dish.map(([, r]) => r);
+  const c0 = Math.min(...cols), c1 = Math.max(...cols), r0 = Math.min(...rows), r1 = Math.max(...rows);
+  const tryFrom = (c, r) => {
+    const st = game();
+    clearSquad(st, ["M"]);
+    place(st, "M", c, r, "crawl");
+    return Rules.actions(st, "M").charge;
+  };
+  assert.ok(tryFrom(c0 - 1, r0), "beside it, to the west");
+  assert.ok(tryFrom(c1 + 1, r1 + 1), "diagonally off a corner");
+  assert.ok(!tryFrom(c0 - 2, r0), "two squares off: no");
+  assert.ok(!tryFrom(c0, r1 + 2), "two squares south: no");
+});
+
+test("the charge: only the sapper carries it", () => {
+  const st = game();
+  clearSquad(st, ["A"]);
+  place(st, "A", Rules.D.dish[0][0] - 1, Rules.D.dish[0][1], "crawl");
+  assert.ok(!Rules.actions(st, "A").charge);
+});
+
 // ---- Done for the turn (Steve, v22: his marker, chip and name go grey) ----
 test("done: a man is done only once he has moved and acted", () => {
   const st = game();

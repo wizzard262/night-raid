@@ -65,6 +65,26 @@ var Board = (function () {
     return m;
   }
 
+  // The squares next to the radar dish (where the sapper can set the charge): one square all round it
+  function dishSurround() {
+    const cols = D.dish.map(([c]) => c), rows = D.dish.map(([, r]) => r);
+    return { c0: Math.min(...cols) - 1, c1: Math.max(...cols) + 1, r0: Math.min(...rows) - 1, r1: Math.max(...rows) + 1 };
+  }
+
+  // A flat square frame on the ground round board squares c0..c1, r0..r1 (edges included), `width` thick
+  function flatFrame(c0, r0, c1, r1, width, color, opacity, y) {
+    const x0 = c0 - COLS / 2, x1 = c1 + 1 - COLS / 2;
+    const z0 = r0 - ROWS / 2, z1 = r1 + 1 - ROWS / 2;
+    // the shape is drawn in x and -z, then laid flat
+    const outer = new THREE.Shape([[x0, -z0], [x1, -z0], [x1, -z1], [x0, -z1]].map(([a, b]) => new THREE.Vector2(a, b)));
+    const hole = new THREE.Path([[x0 + width, -z0 - width], [x0 + width, -z1 + width], [x1 - width, -z1 + width], [x1 - width, -z0 - width]].map(([a, b]) => new THREE.Vector2(a, b)));
+    outer.holes.push(hole);
+    const m = new THREE.Mesh(new THREE.ShapeGeometry(outer), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide }));
+    m.rotation.x = -Math.PI / 2;
+    m.position.y = y;
+    return m;
+  }
+
   function flatDisc(radius, color, opacity, x, z, y) {
     const m = new THREE.Mesh(new THREE.CircleGeometry(radius, 48), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }));
     m.rotation.x = -Math.PI / 2;
@@ -1288,12 +1308,14 @@ var Board = (function () {
     pl.position.set(wx(D.hqDoor[0]), 0.55, wz(D.hqDoor[1]) + 0.1);
     scene.add(pl);
     papersMark.userData.label = pl;
-    chargeMark = flatRing(0.28, 0.36, COL.red, 1, 20 - COLS / 2, 11 - ROWS / 2 - 1.6, 1.4);
-    chargeMark.material.depthTest = false;
-    chargeMark.renderOrder = 15;
+    // where the sapper sets the charge: a red frame on the ground round the squares next to the dish (Steve, v27:
+    // the old ring floated in the air north of the dish, so he looked 4-5 squares off when he could set it)
+    const nearDish = dishSurround();
+    chargeMark = flatFrame(nearDish.c0, nearDish.r0, nearDish.c1, nearDish.r1, 0.09, COL.red, 1, 0.07);
+    chargeMark.renderOrder = LAYER.cones + 1;
     scene.add(chargeMark);
-    const cl = label("CHARGE (sapper)", { color: "#e15c44", h: 0.4 });
-    cl.position.set(20 - COLS / 2, 1.85, 11 - ROWS / 2 - 1.6);
+    const cl = label("CHARGE: sapper, from inside the red line", { color: "#e15c44", h: 0.36 });
+    cl.position.set((nearDish.c0 + nearDish.c1 + 1) / 2 - COLS / 2, 0.35, nearDish.r1 + 1.35 - ROWS / 2);
     scene.add(cl);
     dropped = label("papers", { color: "#0e1210", bg: "#e1e4d6", h: 0.3 });
     dropped.visible = false;
