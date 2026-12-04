@@ -423,13 +423,40 @@ test("freezing: a good roll spots him", () => {
   const st = game();
   st.lampOn = false; // no lamp light in the way of the sums
   clearSquad(st, ["D"]);
-  place(st, "D", 11, 6, "sneak");
+  place(st, "D", 12, 6, "sneak"); // two squares in front of Sentry 3: lying flat, still close enough to be seen
   Rules.freeze(st, "D");
   assert.strictEqual(T.man(st, "D").pace, "crawl", "he drops flat to freeze");
   const g = T.guard(st, "3");
   st.forceDice = [5];
   T.lookAround(st, g);
   assert.strictEqual(g.state, "alerted");
+});
+
+test("lying flat: a guard sees a crawling man only 2 squares off, not 3; dawn adds a square", () => {
+  const st = game();
+  st.lampOn = false; // no lamp light in the way
+  const g = T.guard(st, "3"); // 14,6 looking west
+  // 3 squares off: a sneaker is seen, a crawler isn't
+  assert.ok(Rules.canSee(st, g, 11, 6, {}), "sneaking, 3 off: seen");
+  assert.ok(!Rules.canSee(st, g, 11, 6, { crawl: true }), "crawling, 3 off: not seen");
+  // 2 squares off: both are seen
+  assert.ok(Rules.canSee(st, g, 12, 6, { crawl: true }), "crawling, 2 off: seen");
+  // at dawn the sky lightens and he sees a crawler a square further
+  st.round = 16;
+  assert.ok(Rules.canSee(st, g, 11, 6, { crawl: true }), "crawling, 3 off at dawn: seen");
+});
+
+test("lying flat: the preview and the move agree a crawl 3 squares off goes unseen", () => {
+  const st = game();
+  st.lampOn = false; // no lamp light in the way
+  clearSquad(st, ["A"]);
+  place(st, "A", 11, 8, "crawl"); // crawls up to 11,6, three squares in front of Sentry 3
+  const p = Rules.previewMove(st, "A", 11, 6);
+  assert.ok(!p.seen.includes("Sentry 3"), "the preview says he isn't seen");
+  const res = Rules.moveCommando(st, "A", 11, 6);
+  assert.ok(res.ok && !res.spotted, "and he isn't");
+  T.lookAround(st, T.guard(st, "3"));
+  assert.strictEqual(T.guard(st, "3").state, "calm", "lying there, still unseen");
 });
 
 test("freezing: easier to spot close up or lit, harder lying flat; even right beside him a 1 misses him", () => {

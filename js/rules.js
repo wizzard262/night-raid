@@ -225,7 +225,15 @@ var Rules = (function () {
     return String(Math.floor(mins / 60)).padStart(2, "0") + ":" + String(mins % 60).padStart(2, "0");
   }
 
-  // Can guard g see the square (c, r)? opts.run: the man there is running; opts.body: it's a body
+  // How close a guard sees anyone: 3 squares, 2 if he's lying flat (Steve, v29), plus the dawn light
+  function closeRange(st, opts) {
+    // a crawling man is only seen this close
+    const base = opts.crawl ? D.CRAWL_CLOSE : D.CLOSE;
+    // the sky lightening adds a square a round at the end
+    return base + dawnLight(st);
+  }
+
+  // Can guard g see the square (c, r)? opts.run: the man there is running; opts.crawl: he's lying flat; opts.body: it's a body
   function canSee(st, g, c, r, opts) {
     opts = opts || {};
     if (g.state === "dead") return false;
@@ -243,8 +251,8 @@ var Rules = (function () {
     if (d < 0.01) return true;
     if (angDiff(angleTo(e, t), g.face) > D.SIGHT_HALF) return false;
     if (!los(e, t)) return false;
-    // close up he sees anyone; as dawn comes, a square further each round
-    if (d <= D.CLOSE + dawnLight(st) + 0.5) return true;
+    // close up he sees anyone (a man lying flat only closer still); as dawn comes, a square further each round
+    if (d <= closeRange(st, opts) + 0.5) return true;
     const lit = isLit(st, c, r);
     if (d <= D.MID + 0.5) return lit || st.alarm || (!!opts.run && !opts.body);
     return lit && d <= D.FAR + 0.5;
@@ -325,7 +333,9 @@ var Rules = (function () {
 
   // Does guard g spot man m now? A frozen man gets a roll, once a guard for each freeze, unless he's right beside him
   function spots(st, g, m) {
-    if (!canSee(st, g, m.c, m.r, { run: m.pace === "run" && !m.frozen })) return false;
+    // lying flat (crawling, frozen or dragging) he's only seen close up
+    const flat = paceOf(m) === D.paces.crawl;
+    if (!canSee(st, g, m.c, m.r, { run: m.pace === "run" && !m.frozen, crawl: flat })) return false;
     if (st.moving === m.id) return movingRoll(st, g, m);
     if (!m.frozen) return true;
     return frozenRoll(st, g, m);
@@ -536,7 +546,7 @@ var Rules = (function () {
           if (!los(p, eye(g))) reachN /= 2;
           if (dist(p, eye(g)) <= reachN) heard.add(g.name);
         }
-        if (canSee(st, g, sc, sr, { run: pace === D.paces.run })) {
+        if (canSee(st, g, sc, sr, { run: pace === D.paces.run, crawl: pace === D.paces.crawl })) {
           seen.add(g.name);
           const p2 = chance(moveNeed(st, g, sc, sr));
           spotChance[g.name] = Math.max(spotChance[g.name] || 0, p2);

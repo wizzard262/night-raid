@@ -1,7 +1,7 @@
 // Night Raid: start-up, the bottom bar, the menu on a man, clicks, keys and the turn flow.
 // Layout (Steve, 2026-11-30, v20): everything but the board is in a column down the left; the board fills the rest,
 // and every order is on a menu in the top left corner, with a thin pointer to the man you click.
-const VERSION = 28;
+const VERSION = 29;
 
 var Game = (function () {
   const D = DATA;
@@ -755,7 +755,7 @@ var Game = (function () {
         if (!p.seen.length && !p.heard.length && !p.smelled) bits.push('<span class="good">Nobody should notice.</span>');
         tip(bits.join(" "), opts.danger ? "bad" : (p.heard.length ? "warn" : ""));
       } else {
-        tip(`<b>${m.name}</b>: <span class="good">green</span> crawl (silent), <span class="pace-sneak">yellow</span> sneak (heard 1 away), <span class="pace-run">orange</span> run (heard 3 away, seen further). Hover a square for the odds, click to go.` +
+        tip(`<b>${m.name}</b>: <span class="good">green</span> crawl (silent, seen only 2 away), <span class="pace-sneak">yellow</span> sneak (heard 1 away), <span class="pace-run">orange</span> run (heard 3 away, seen further). Hover a square for the odds, click to go.` +
           (opts.ghosts.length ? ' <span class="good">Blue ghosts: where the guards will go next, if your men stay put.</span>' : ""));
       }
     } else if (m && m.alive && !st.over) {

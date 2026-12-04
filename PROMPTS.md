@@ -279,3 +279,12 @@ Each of Steve's prompts about the game, in short, and what was done.
 - He can't take hold of it again that turn; his orders say "Beside a body: he can drag it next turn". Next turn he can (free before he moves, or as his action after moving, as before) (`draggedThisTurn` in rules.js)
 - So a body moves at most one crawl a turn
 - Tests: 78 rule tests (1 new), 9 pointer and 7 kit tests pass; screenshots 29
+
+## 33. Crawling is harder to see (v29)
+
+- Steve: what are the speeds for stand, crawl and crouch, and how do they change the view cone? Then: yes, make crawling shrink the cone
+- Answered first (no change): crawl 2 squares (silent), sneak 4 (crouched, heard 1 away), run 8 (upright, heard 3 away); there's no separate "stand" pace. Only running changed what a guard sees
+- Now a man lying flat (crawling, frozen, or dragging a body) is seen only **2 squares** away instead of 3 (`CRAWL_CLOSE` in data.js, `closeRange` in rules.js). Dawn still adds a square a round
+- Assumed: men in the light are still seen at mid range even lying flat; the cones on the board are drawn as before (the near cone still shows 3 squares)
+- A frozen man 3 squares off now isn't seen at all (he used to get a 5+ roll)
+- Tests: 80 rule tests (2 new, 1 moved closer), 9 pointer and 7 kit tests pass; screenshots 30

@@ -66,6 +66,7 @@ var DATA = {
   // ---- Sight (squares) ----
   SIGHT_HALF: 45, // a guard sees 45° either side of where he faces (a 90° cone)
   CLOSE: 3,       // sees anyone this close
+  CRAWL_CLOSE: 2, // ...but a man lying flat (crawling, frozen or dragging) only this close (Steve, v29)
   MID: 8,         // sees runners, or anyone lit, this close
   FAR: 14,        // sees lit squares this far
 
