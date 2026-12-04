@@ -1,7 +1,7 @@
 // Night Raid: start-up, the bottom bar, the menu on a man, clicks, keys and the turn flow.
 // Layout (Steve, 2026-11-30, v20): everything but the board is in a column down the left; the board fills the rest,
 // and every order is on a menu in the top left corner, with a thin pointer to the man you click.
-const VERSION = 30;
+const VERSION = 31;
 
 var Game = (function () {
   const D = DATA;
@@ -24,14 +24,24 @@ var Game = (function () {
   let evDone = 0;         // how many of st.events have been shown
   let busy = false;       // true while the guards' turn plays out
   let reopenAfterMove = false;
+  let gameNumber = 0;      // goes up with each new game or load, so a guards' turn from the old one stops (v31)
   let movesHidden = false; // a click on empty ground hides his move squares until a man is clicked (Steve, v25)
 
   // =====================================================================
   // Starting and ending
   // =====================================================================
   function newGame() {
-    st = Rules.newGame(Date.now() & 0xffffffff);
-    selected = "K";
+    startFrom(Rules.newGame(Date.now() & 0xffffffff), "Round 1: your move");
+  }
+
+  // Play on from a game state: a new game, or a save loaded
+  function startFrom(state, message) {
+    st = state;
+    // a guards' turn still playing out belongs to the old game: it stops
+    gameNumber++;
+    // the knife man, or the first man still alive
+    const first = st.squad.find(m => m.id === "K" && m.alive) || st.squad.find(m => m.alive);
+    selected = first ? first.id : "K";
     picked = null;
     movesHidden = false;
     shownOnCard = "";
@@ -45,9 +55,72 @@ var Game = (function () {
     closeMenu();
     $("endScreen").hidden = true;
     Board.hidePapersLabel(false);
+    // everything on the table goes and comes back where it is now, nobody walking there
+    Board.clear();
     Board.sync(st);
     refresh();
-    banner("Round 1: your move");
+    banner(message);
+  }
+
+  // =====================================================================
+  // Saving (Steve, v31): one save at a time, kept in the browser; saving again replaces it
+  // =====================================================================
+  const SAVE_KEY = "nightRaid.save";
+
+  // The saved game's text, or null if there's none (or the browser won't keep one)
+  function readSave() {
+    try { return localStorage.getItem(SAVE_KEY); } catch (err) { return null; }
+  }
+
+  // The round and clock of the save, as "round 12, 04:08", or "" if there's no save this game can load
+  function saveLabel() {
+    // what's kept, if anything
+    const text = readSave();
+    if (!text) return "";
+    // a save from another version of the game can't be loaded
+    const saved = Rules.loadGame(text, 1);
+    if (!saved) return "";
+    return "round " + saved.round + ", " + Rules.clock(saved.round);
+  }
+
+  // Can we save or load right now? Not while a turn or an order is still playing out
+  // (a man still walking is fine: the rules have already worked out where he ends up)
+  function quiet() {
+    return !!st && !busy;
+  }
+
+  // Keep the raid as it is now, replacing any save
+  function saveGame() {
+    if (!quiet() || !Rules.canSave(st)) return;
+    // the game as text
+    const text = Rules.saveGame(st);
+    // into the browser's storage
+    try { localStorage.setItem(SAVE_KEY, text); } catch (err) { banner("The browser wouldn't keep the save", true); return; }
+    banner("Saved: " + saveLabel());
+    refresh();
+  }
+
+  // Back to the save
+  function loadGame() {
+    // not part-way through a turn, unless the raid is over (the end screen's button)
+    if (st && !st.over && busy) return;
+    // the save, with fresh dice
+    const loaded = Rules.loadGame(readSave() || "");
+    if (!loaded) { banner("There's no save to load", true); return; }
+    // play on from there
+    startFrom(loaded, "Loaded: round " + loaded.round + ", your move");
+  }
+
+  // The Save and Load buttons (and the end screen's Load button): on or off, and which round the save is
+  function renderSaveButtons() {
+    const label = saveLabel();
+    // save: only in our turn, while the raid is on
+    $("save").disabled = !(quiet() && Rules.canSave(st));
+    // load: only if there's a save
+    $("load").disabled = !label || (busy && !st.over);
+    $("load").title = label ? "Back to the save: " + label : "Nothing saved yet";
+    $("loadEnd").hidden = !label;
+    $("loadEnd").querySelector("b").textContent = label ? "Load save (" + label + ")" : "Load save";
   }
 
   function showEnd() {
@@ -67,6 +140,8 @@ var Game = (function () {
       rows.push(["Guards silenced", String(st.kills)]);
     }
     $("endStats").innerHTML = rows.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join("");
+    // the Load button shows if there's a save to go back to
+    renderSaveButtons();
     $("endScreen").hidden = false;
   }
 
@@ -86,6 +161,8 @@ var Game = (function () {
   // Show an order's stages one after another, then the end result; no other orders until it's done
   function playOrder() {
     const steps = st.steps;
+    // these steps belong to this game (a load part-way stops them)
+    steps.game = gameNumber;
     st.steps = [];
     const reopen = menuOpen;
     busy = true;
@@ -99,6 +176,7 @@ var Game = (function () {
 
   function refresh() {
     renderBars();
+    renderSaveButtons();
     if (menuOpen) renderMenu();
     renderBubbles();
     refreshOverlay();
@@ -900,10 +978,14 @@ var Game = (function () {
     hoverCell = null;
     banner("The guards move");
     refresh();
+    const thisGame = gameNumber;
     setTimeout(() => {
+      // a save was loaded meanwhile: this turn is gone
+      if (thisGame !== gameNumber) return;
       // the rules work out the whole turn, keeping the game after each guard's go
       Rules.endTurn(st, { steps: true });
       const steps = st.steps;
+      steps.game = thisGame;
       st.steps = [];
       // then the board shows the guards one at a time
       playSteps(steps, 0, guardsDone);
@@ -913,6 +995,8 @@ var Game = (function () {
   // Show one step (a guard's go, or a moment in an order): the board as it was then, and what had happened by then;
   // then the next step
   function playSteps(steps, i, done) {
+    // a save was loaded (or a new game started) part-way through: stop showing the old turn
+    if (steps.game !== gameNumber) return;
     // all shown: the board as the turn ends (the searchlight, men from the barracks)
     if (i >= steps.length) {
       eventLimit = Infinity;
@@ -1010,6 +1094,9 @@ var Game = (function () {
       $("startScreen").hidden = false;
     });
     $("again").addEventListener("click", newGame);
+    $("save").addEventListener("click", saveGame);
+    $("load").addEventListener("click", loadGame);
+    $("loadEnd").addEventListener("click", loadGame);
     $("sound").addEventListener("click", () => {
       Sound.init();
       Sound.setMuted(!Sound.isMuted());
@@ -1027,7 +1114,7 @@ var Game = (function () {
 
   return {
     get state() { return st; },
-    newGame, endTurn, select, setPace, act, strike, onCell, openMenu, closeMenu,
+    newGame, saveGame, loadGame, endTurn, select, setPace, act, strike, onCell, openMenu, closeMenu,
     move: (id, c, r) => { selected = id; onCell({ c, r }); }
   };
 })();

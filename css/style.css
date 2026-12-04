@@ -151,6 +151,7 @@ h1 { font-family: var(--f-type); font-weight: 400; font-size: 1.9rem; letter-spa
 .cols ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
 .keys { color: var(--muted); margin: 0; }
 .go { all: unset; cursor: pointer; justify-self: center; padding: 11px 34px; border-radius: 4px; background: var(--tommy); color: var(--night); font-family: var(--f-head); font-weight: 700; text-transform: uppercase; letter-spacing: .1em; font-size: 1.1rem; }
+.go.alt { background: transparent; color: var(--tommy); border: 1px solid var(--tommy); padding: 10px 33px; } /* the second choice on the end screen */
 .go:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .stats { display: grid; gap: 4px; }
 .stats div { display: flex; justify-content: space-between; border-bottom: 1px solid var(--line); padding: 4px 0; }

@@ -462,6 +462,16 @@ var Board = (function () {
     delete ents[id];
   }
 
+  // Take everything that moves off the table at once (loading a save): the next sync puts it all back where it is,
+  // with nobody walking there or falling over
+  function clear() {
+    // anyone still toppling over: gone, his body shown
+    fallers.forEach(f => { scene.remove(f.fig); f.body.fig.visible = true; });
+    fallers.length = 0;
+    // every man, guard, dog and body
+    Object.keys(ents).forEach(dropEnt);
+  }
+
   // The body that a man, guard or dog leaves behind: guard "g1" leaves body "bb1", man "mA" body "bbA", the dog "bbdog"
   function bodyEntOf(id) {
     if (id === "dog") return "bbdog";
@@ -1338,7 +1348,7 @@ var Board = (function () {
   }
 
   return {
-    init, sync, setOverlay, flash, ripple, setView, isTop, moving, resize, hidePapersLabel, screenPos, throwStone, lunge, speak, muzzle, portrait, bounce,
+    init, sync, clear, setOverlay, flash, ripple, setView, isTop, moving, resize, hidePapersLabel, screenPos, throwStone, lunge, speak, muzzle, portrait, bounce,
     onThud: fn => { handlers.thud = fn; },
     onStep: fn => { handlers.step = fn; },
     onTurn: fn => { handlers.turn = fn; },

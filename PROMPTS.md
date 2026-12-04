@@ -295,3 +295,11 @@ Each of Steve's prompts about the game, in short, and what was done.
 - The men are now **W** Capt. Walsh (Welrod, leader), **K** Cpl. Kerr (knife), **S** Spr. Shaw (Sten, sapper) and **D** Pte. Drummond (De Lisle, marksman). Their letter on the board and in the squad list is their id (`squad` in data.js)
 - Assumed: Steve meant the first letter of the weapon; ranks, roles and order (keys 1–4) stay the same; the new surnames are Claude's picks
 - Tests: 80 rule, 9 pointer and 7 kit tests pass; screenshots 31
+
+## 35. Save and load (v31)
+
+- Steve: add a save, only one at a time; I keep succeeding at the start but it's too hard at the end. Then push
+- **Save** (top buttons) keeps the raid as it is now, in your turn; there's one save, and saving again replaces it. It stays when the page is closed (kept in the browser)
+- **Load** goes back to it, as often as you like; it's also on the end screen ("Load save (round 12, 04:08)") so a failed raid can go back
+- Assumed: the dice are fresh on each load, so trying the same move again can go differently; you can't save in the guards' turn or once the raid is over
+- Tests: 85 rule tests (5 new), 9 pointer and 7 kit tests pass; checked in a visible browser: saved in round 1, played to round 3, loaded back to round 1 with Kerr where he was; still there after reloading the page; on the end screen; screenshots 32

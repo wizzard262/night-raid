@@ -1351,6 +1351,51 @@ var Rules = (function () {
     return JSON.parse(JSON.stringify(Object.assign({}, st, { rand: null, events: [], log: [], steps: [] })));
   }
 
+  // =====================================================================
+  // Saving (Steve, v31): the page keeps one save at a time
+  // =====================================================================
+  const SAVE_FORMAT = 1;
+
+  // The squad's letters, so a save from before the men were renamed is turned away
+  const squadIds = () => D.squad.map(m => m.id).join("");
+
+  // Can the game be saved now? Only in our turn, while the raid is still on
+  function canSave(st) {
+    // not once it's over
+    if (st.over) return false;
+    // only between orders in our turn, not while the guards move
+    return st.phase === "commandos";
+  }
+
+  // The game as text to keep: everything but the dice and what has already been shown
+  function saveGame(st) {
+    // the dice can't be written down; the events and steps have been shown; the forced rolls are only for tests
+    const kept = Object.assign({}, st, { rand: null, events: [], steps: [], forceDice: [], forcePct: [] });
+    // the format and the squad's letters, so a save from another version can be turned away
+    const save = { format: SAVE_FORMAT, squad: squadIds(), state: kept };
+    return JSON.stringify(save);
+  }
+
+  // A saved game back again, or null if the text isn't a save of this game.
+  // It gets fresh dice (seed), so trying the same thing again can go differently
+  function loadGame(text, seed) {
+    // read the text
+    let save = null;
+    try { save = JSON.parse(text); } catch (err) { return null; }
+    // turn away anything that isn't a save of this version of the game
+    if (!save || save.format !== SAVE_FORMAT || !save.state) return null;
+    if (save.squad !== squadIds()) return null;
+    // the game as it was, with new dice
+    const st = save.state;
+    st.rand = makeRng(seed === undefined ? Date.now() : seed);
+    // nothing waiting to be shown
+    st.events = [];
+    st.steps = [];
+    st.forceDice = [];
+    st.forcePct = [];
+    return st;
+  }
+
   // Keep the game as it is now as a step for the page to show, if the page asked for steps (st.recordSteps).
   // The page shows each step in turn, so a guard reacts on screen the moment something happens, not all at once.
   // "adjust" can change the copy (a man part-way along his walk).
@@ -1460,7 +1505,7 @@ var Rules = (function () {
     reachByPace, paceFor, previewAt, moveAt,
     snapshot, throwStone, stoneCells, previewStone, overwatch, dawnLight, clock, freeze, freezeNeed, binoculars, forecast, chance, hearers, moveNeed,
     isDone, canSee, inBeam, inLamp, isLit, blocksSight, blocksMove, isOutside, eye, alertLevel,
-    angleTo, centre,
+    angleTo, centre, canSave, saveGame, loadGame,
     _test: { alert, lookAround, bodiesCheck, noise, guard, man }
   };
 })();

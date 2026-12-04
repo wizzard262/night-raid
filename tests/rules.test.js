@@ -991,6 +991,60 @@ test("done: a new turn makes everyone ready again", () => {
   if (d.alive) assert.strictEqual(Rules.isDone(d), false);
 });
 
+test("save: a loaded game is the game as it was saved, and plays on", () => {
+  const st = game();
+  clearSquad(st, ["K"]);
+  Rules.moveCommando(st, "K", 3, 10);
+  Rules.endTurn(st);
+  const text = Rules.saveGame(st);
+  const back = Rules.loadGame(text, 7);
+  assert.ok(back, "it loads");
+  assert.strictEqual(back.round, st.round);
+  assert.deepStrictEqual([T.man(back, "K").c, T.man(back, "K").r], [T.man(st, "K").c, T.man(st, "K").r]);
+  assert.deepStrictEqual(back.guards.map(g => [g.c, g.r, g.state]), st.guards.map(g => [g.c, g.r, g.state]));
+  assert.strictEqual(back.log.length, st.log.length, "the log comes back too");
+  assert.deepStrictEqual(back.events, [], "nothing waiting to be shown");
+  assert.strictEqual(typeof back.rand, "function", "it has dice");
+  Rules.endTurn(back);
+  assert.strictEqual(back.round, st.round + 1, "and plays on");
+});
+
+test("save: playing on after saving doesn't change the save", () => {
+  const st = game();
+  const text = Rules.saveGame(st);
+  Rules.endTurn(st);
+  Rules.endTurn(st);
+  assert.strictEqual(Rules.loadGame(text, 1).round, 1);
+});
+
+test("save: only in our turn while the raid is on", () => {
+  const st = game();
+  assert.ok(Rules.canSave(st));
+  st.phase = "guards";
+  assert.ok(!Rules.canSave(st), "not while the guards move");
+  st.phase = "commandos";
+  st.over = { win: false, why: "test" };
+  assert.ok(!Rules.canSave(st), "not once it's over");
+});
+
+test("save: rubbish, an old format or another squad won't load", () => {
+  assert.strictEqual(Rules.loadGame("not a save"), null);
+  assert.strictEqual(Rules.loadGame(""), null);
+  const save = JSON.parse(Rules.saveGame(game()));
+  save.format = 0;
+  assert.strictEqual(Rules.loadGame(JSON.stringify(save)), null, "old format");
+  save.format = 1;
+  save.squad = "ADMR";
+  assert.strictEqual(Rules.loadGame(JSON.stringify(save)), null, "the squad before the men were renamed");
+});
+
+test("save: the dice are fresh on each load, so a retry can go differently", () => {
+  const text = Rules.saveGame(game());
+  const a = Rules.loadGame(text, 1), b = Rules.loadGame(text, 2);
+  const rollsA = [a.rand(), a.rand(), a.rand()], rollsB = [b.rand(), b.rand(), b.rand()];
+  assert.notDeepStrictEqual(rollsA, rollsB);
+});
+
 // ---- run ----
 const only = process.argv[2] || "";
 let pass = 0, fail = 0;
