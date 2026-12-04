@@ -25,8 +25,8 @@ test("each commando holds his own weapon", () => {
 });
 
 test("the knife man, with no gun, holds his knife", () => {
-  const doyle = D.squad.find(m => m.id === "D");
-  assert.strictEqual(Models.kitOfMan(doyle).weapon, "knife");
+  const kerr = D.squad.find(m => m.id === "K");
+  assert.strictEqual(Models.kitOfMan(kerr).weapon, "knife");
 });
 
 test("every guard holds a Kar98k", () => {

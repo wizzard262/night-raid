@@ -22,7 +22,7 @@
   - Ground layers (Steve, v25): move squares, then the light (lamp pool with an edge ring, searchlight beam), then the guards' sight cones (filled, with an outline) on top (`LAYER` in board3d.js)
   - Done (Steve, v22): a man who has moved and acted (`Rules.isDone`) has a grey circle over his head, a grey chip circle and name, and a grey name on his card
   - View: Hedgerow's tilted 3D camera (53°); hut roofs fade when someone is behind them; **T** or the Top-down button looks straight down
-  - Poses (Steve, v22): Ashby holds a Welrod, Doyle a Fairbairn-Sykes knife, Mackay a silenced Sten, Rees a De Lisle; guards stand four ways (slung, port arms, at the hip, slung on the back), the dog handler reaches for the lead, every other alerted guard aims kneeling; lying flat is up on the elbows, head up; the dead lie on their backs, legs spread (and fall backwards)
+  - Poses (Steve, v22): Walsh holds a Welrod, Kerr a Fairbairn-Sykes knife, Shaw a silenced Sten, Drummond a De Lisle; guards stand four ways (slung, port arms, at the hip, slung on the back), the dog handler reaches for the lead, every other alerted guard aims kneeling; lying flat is up on the elbows, head up; the dead lie on their backs, legs spread (and fall backwards)
   - Looks (picked from `tools/looks.html`): figures C, painted miniatures at true scale (German M35 helmet, jackboots, pouches, Kar98k; commando Denison smock, cap comforter, blackened face, webbing, silenced Sten); bases 2, flocked round with a glowing ring in the side's colour (v16, Steve: guards **red**, commandos **blue**; `SIDE_RING` in models.js); scenery B, a wargames table (flocked mat with dirt paths and tufts, wooden barrack huts, wooden posts with sagging barbed wire, layered pines, wooden crates)
 - The rules (first version, numbers in `data.js` are first guesses):
   - Each man can move once (crawl 2 silent and seen only 2 squares away, sneak 4 heard 1 square away, run 8 heard 3 away and seen at mid range) and do one thing a turn
@@ -33,8 +33,8 @@
   - Spotted on the move (Steve, 2026-11-30): a guard who could see a moving man rolls once that move, 2+ close up, 4+ further off (`movingRoll`, `moveNeed`); hearing stays certain
   - Every roll can fail (Steve, 2026-11-30): on the die a 1 always fails (`needOf` in rules.js); a kill is never above 95% or below 5% (`PCT_MAX`, `PCT_MIN`)
   - Kills (Steve, v24): a roll of 1–100 that works on the chance or less (`rollPct`; tests force it with `st.forcePct`), the chance falling with distance (`killChance`, `weaponChance`, `knifeChance`, `rifleChance`). Spotting and freezing stay on a die
-  - Knife from behind (outside his cone) on a guard who isn't alerted: silent, 95%. Otherwise 75% (Doyle 85%); a miss and he shouts. Always better than the Welrod (Steve, v24)
-  - Silenced weapons, % at 1 square and less each square: Welrod (Ashby, 4 squares, 70% −10, noise 2), Sten (Mackay, 5 squares, 80% −8, noise 4), De Lisle (Rees, 12 squares, 85% −5, noise 2). A miss leaves the target alerted
+  - Knife from behind (outside his cone) on a guard who isn't alerted: silent, 95%. Otherwise 75% (Kerr 85%); a miss and he shouts. Always better than the Welrod (Steve, v24)
+  - Silenced weapons, % at 1 square and less each square: Welrod (Walsh, 4 squares, 70% −10, noise 2), Sten (Shaw, 5 squares, 80% −8, noise 4), De Lisle (Drummond, 12 squares, 85% −5, noise 2). A miss leaves the target alerted
   - The dog walks behind its handler and smells anyone within 2 squares, any direction: it barks and the handler is alerted. The tower guard watches the searchlight's beam, which sweeps each guards' turn
   - Once the alarm is up, guards shoot (70% at 1 square, −6% a square) anyone they can see within 8 squares, and two men a turn come out of the barracks (six at most)
   - Bodies can be dragged (crawl only, the body one square behind); he must be on or beside the body. Before he moves, taking hold is free; after moving (Steve, v23) it takes his action and gives him a second move, crawling (`dragForAction`); moved and acted, the menu says next turn (`dragLater`). He lets go at the end of the move and can take hold again next turn (Steve, v28: `draggedThisTurn`)
@@ -42,7 +42,7 @@
   - Dawn (Steve, 2026-11-30): 20 rounds from 02:40, 8 minutes each; over the last 5 the guards see anyone 1 square further each round; not out by then and the mission fails (`DAWN_ROUND`, `dawnLight` in rules.js)
   - Freeze (Steve, 2026-11-30): a man's whole turn; a guard who'd see him (or feels him beside him) rolls 4+ (lit -1, within 2 squares -2, lying flat +1, never below 2+), once per guard per freeze (`spots`, `frozenRoll`, `freezeNeed` in rules.js)
   - Every guard shows his alert level over his head: green – calm, amber ? suspicious, red ! alerted, dark red !! hunting
-  - Binoculars (Steve, 2026-11-30): Ashby's action; guards within 10 squares show a ghost of their next move (`forecast` in rules.js plays the guards' turn on a copy of the game)
+  - Binoculars (Steve, 2026-11-30): Walsh's action; guards within 10 squares show a ghost of their next move (`forecast` in rules.js plays the guards' turn on a copy of the game)
   - Tricks (Steve, 2026-11-30): throw a stone (6 squares, noise 3 where it lands); shoot out the lamp (darkens the yard); overwatch (a gunman fires at the first guard who steps into his view in the guards' turn)
   - Once the alarm is up the guards hunt by leads (`st.leads`: last seen or heard), not by knowing where everyone is
   - Win: papers carried by a living man, charge set, every living man outside the wire. Rated Ghosts (no alarm, nobody lost), Quiet (no alarm) or Loud. Lose: everyone dead, or the sapper dead before the charge is set

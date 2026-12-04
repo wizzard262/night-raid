@@ -28,13 +28,13 @@ const { chromium } = require(path.join(__dirname, "..", "..", "harrier-carrier-p
   await page.click("#start");
   await page.waitForTimeout(1500);
 
-  // Doyle crawls through the gap; hover a square to show the preview
-  await page.evaluate(() => Game.move("D", 3, 11));
+  // Kerr crawls through the gap; hover a square to show the preview
+  await page.evaluate(() => Game.move("K", 3, 11));
   await page.waitForTimeout(1500);
-  await page.evaluate(() => { Game.select("A"); Game.setPace("sneak"); });
-  await page.evaluate(() => Game.move("A", 3, 9));
+  await page.evaluate(() => { Game.select("W"); Game.setPace("sneak"); });
+  await page.evaluate(() => Game.move("W", 3, 9));
   await page.waitForTimeout(1500);
-  await page.evaluate(() => { Game.select("M"); Game.openMenu(); });
+  await page.evaluate(() => { Game.select("S"); Game.openMenu(); });
   await page.mouse.move(800, 600);
   await page.waitForTimeout(800);
   await shot(num + "-first-moves");

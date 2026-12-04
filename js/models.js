@@ -174,7 +174,7 @@ var Models = (function () {
     return g;
   }
 
-  // The De Lisle carbine (Rees): a wooden stock and body, and a long fat silencer the whole length of the barrel
+  // The De Lisle carbine (Drummond): a wooden stock and body, and a long fat silencer the whole length of the barrel
   function deLisle() {
     const g = new THREE.Group();
     const wood = std(0x5a3a1e, 0.6), metal = std(0x262728, 0.45, { metalness: 0.6 });
@@ -185,7 +185,7 @@ var Models = (function () {
     return g;
   }
 
-  // The Welrod (Ashby): a silenced pistol, little more than a long tube with a grip under its back end.
+  // The Welrod (Walsh): a silenced pistol, little more than a long tube with a grip under its back end.
   // Barrel along +z, grip down (-y), the grip at 0 so it sits in the hand
   function welrod() {
     const g = new THREE.Group();
@@ -196,7 +196,7 @@ var Models = (function () {
     return g;
   }
 
-  // The Fairbairn-Sykes fighting knife (Doyle): a thin steel blade, a brass grip. Blade along +z
+  // The Fairbairn-Sykes fighting knife (Kerr): a thin steel blade, a brass grip. Blade along +z
   function fsKnife() {
     const g = new THREE.Group();
     const steel = std(0xb8bcc0, 0.25, { metalness: 0.9 }), brass = std(0x8a6a2a, 0.4, { metalness: 0.6 });

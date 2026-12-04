@@ -31,13 +31,13 @@ const OUT = path.join(__dirname, "..", "..", "..", "Azure", "HarrierCarrierWebsi
     card.className = "title-card";
     card.innerHTML = "<h1>Night Raid</h1><p>Four commandos. One radar post. No alarm.</p><small>Normandy coast · 02:40</small>";
     document.body.appendChild(card);
-    // a moment mid-raid: Doyle creeping up behind Sentry 1, Sentry 2 heard something
+    // a moment mid-raid: Kerr creeping up behind Sentry 1, Sentry 2 heard something
     const st = Game.state;
     const put = (id, c, r, pace) => { const m = st.squad.find(x => x.id === id); m.c = c; m.r = r; m.pace = pace; m.moveSeq++; m.path = []; };
-    put("D", 6, 11, "crawl");
-    put("A", 8, 11, "sneak");
-    put("M", 4, 12, "crawl");
-    put("R", 3, 9, "sneak");
+    put("K", 6, 11, "crawl");
+    put("W", 8, 11, "sneak");
+    put("S", 4, 12, "crawl");
+    put("D", 3, 9, "sneak");
     const g2 = st.guards.find(g => g.id === "2");
     g2.state = "suspicious";
     g2.spot = [11, 12];

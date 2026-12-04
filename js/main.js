@@ -1,14 +1,14 @@
 // Night Raid: start-up, the bottom bar, the menu on a man, clicks, keys and the turn flow.
 // Layout (Steve, 2026-11-30, v20): everything but the board is in a column down the left; the board fills the rest,
 // and every order is on a menu in the top left corner, with a thin pointer to the man you click.
-const VERSION = 29;
+const VERSION = 30;
 
 var Game = (function () {
   const D = DATA;
   const $ = id => document.getElementById(id);
 
   let st = null;          // the game state (js/rules.js)
-  let selected = "D";     // the man whose orders are shown
+  let selected = "K";     // the man whose orders are shown
   let mode = null;        // null, or "knife" / "shoot" while picking a target, or "stone" while picking where to throw
   let menuOpen = false;   // the menu for the selected man (top left, with a pointer to him)
   let pointerLoop = 0;    // the animation frame that keeps the pointer on the man
@@ -31,7 +31,7 @@ var Game = (function () {
   // =====================================================================
   function newGame() {
     st = Rules.newGame(Date.now() & 0xffffffff);
-    selected = "D";
+    selected = "K";
     picked = null;
     movesHidden = false;
     shownOnCard = "";

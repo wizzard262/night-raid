@@ -288,3 +288,10 @@ Each of Steve's prompts about the game, in short, and what was done.
 - Assumed: men in the light are still seen at mid range even lying flat; the cones on the board are drawn as before (the near cone still shows 3 squares)
 - A frozen man 3 squares off now isn't seen at all (he used to get a 5+ roll)
 - Tests: 80 rule tests (2 new, 1 moved closer), 9 pointer and 7 kit tests pass; screenshots 30
+
+## 34. Each man's letter is his weapon's (v30)
+
+- Steve: give each man a name starting with his weapon (Welrod, knife, Sten, De Lisle), so each has that as his letter
+- The men are now **W** Capt. Walsh (Welrod, leader), **K** Cpl. Kerr (knife), **S** Spr. Shaw (Sten, sapper) and **D** Pte. Drummond (De Lisle, marksman). Their letter on the board and in the squad list is their id (`squad` in data.js)
+- Assumed: Steve meant the first letter of the weapon; ranks, roles and order (keys 1–4) stay the same; the new surnames are Claude's picks
+- Tests: 80 rule, 9 pointer and 7 kit tests pass; screenshots 31

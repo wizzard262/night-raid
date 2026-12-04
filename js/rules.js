@@ -725,7 +725,7 @@ var Rules = (function () {
   const needOf = n => Math.max(2, Math.min(6, n));
 
   // Who a man could knife from where he stands, and his chance (%). From behind a guard who isn't alerted: silent,
-  // 95% (a miss and he struggles); otherwise 75% (Doyle 85%). Always better than the Welrod (Steve, v24)
+  // 95% (a miss and he struggles); otherwise 75% (Kerr 85%). Always better than the Welrod (Steve, v24)
   function knifeTargets(st, m) {
     const list = [];
     const front = knifeChance(m, false);

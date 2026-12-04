@@ -46,10 +46,10 @@ var DATA = {
 
   // ---- The squad ----
   squad: [
-    { id: "A", name: "Capt. Ashby", role: "Leader", weapon: "welrod", binoculars: true, c: 1, r: 9 },
-    { id: "D", name: "Cpl. Doyle", role: "Knife man", weapon: null, knife: 1, c: 1, r: 10 },
-    { id: "M", name: "Spr. Mackay", role: "Sapper", weapon: "sten", charge: true, c: 1, r: 11 },
-    { id: "R", name: "Pte. Rees", role: "Marksman", weapon: "delisle", c: 1, r: 12 }
+    { id: "W", name: "Capt. Walsh", role: "Leader", weapon: "welrod", binoculars: true, c: 1, r: 9 },
+    { id: "K", name: "Cpl. Kerr", role: "Knife man", weapon: null, knife: 1, c: 1, r: 10 },
+    { id: "S", name: "Spr. Shaw", role: "Sapper", weapon: "sten", charge: true, c: 1, r: 11 },
+    { id: "D", name: "Pte. Drummond", role: "Marksman", weapon: "delisle", c: 1, r: 12 }
   ],
   weapons: {
     // close: % to kill one square away; drop: % less for each square further (Steve, v24)
@@ -108,7 +108,7 @@ var DATA = {
   PCT_MIN: 5,        // the worst chance of anything
   KNIFE_BEHIND: 95,  // a knife from behind on a guard who isn't alerted: silent
   KNIFE_FRONT: 75,   // a knife from the front, or on a guard who is alerted
-  KNIFE_SKILL: 10,   // each point of a man's knife skill (Doyle +1) adds this
+  KNIFE_SKILL: 10,   // each point of a man's knife skill (Kerr +1) adds this
   ENEMY_CLOSE: 70,   // a guard's rifle shot at a man one square away
   ENEMY_DROP: 6,     // % less for each square further
   ENEMY_RANGE: 8,

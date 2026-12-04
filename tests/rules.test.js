@@ -28,23 +28,23 @@ function clearSquad(st, keep) {
 
 test("the wire only opens at the cut gap", () => {
   const st = game();
-  clearSquad(st, ["A"]);
-  place(st, "A", 1, 5, "crawl");
-  const reach = Rules.reachable(st, T.man(st, "A"));
+  clearSquad(st, ["W"]);
+  place(st, "W", 1, 5, "crawl");
+  const reach = Rules.reachable(st, T.man(st, "W"));
   assert.ok(!reach.has("3,5") && !reach.has("3,4") && !reach.has("3,6"), "no way through the wire at row 5");
-  place(st, "A", 1, 10, "sneak");
-  const reach2 = Rules.reachable(st, T.man(st, "A"));
+  place(st, "W", 1, 10, "sneak");
+  const reach2 = Rules.reachable(st, T.man(st, "W"));
   assert.ok(reach2.has("3,10"), "through the gap");
 });
 
 test("a knife from behind is silent: 95%", () => {
   const st = game();
-  clearSquad(st, ["D"]);
-  place(st, "D", 6, 11, "crawl"); // Sentry 1 is at 6,12 looking south: Doyle is behind him
-  const t = Rules.actions(st, "D").knife.find(x => x.id === "1");
-  assert.ok(t && t.quiet && t.pct === 95, "even Doyle's +1 can't beat the 95% top");
+  clearSquad(st, ["K"]);
+  place(st, "K", 6, 11, "crawl"); // Sentry 1 is at 6,12 looking south: Kerr is behind him
+  const t = Rules.actions(st, "K").knife.find(x => x.id === "1");
+  assert.ok(t && t.quiet && t.pct === 95, "even Kerr's +1 can't beat the 95% top");
   st.forcePct = [95];
-  const res = Rules.knife(st, "D", "1");
+  const res = Rules.knife(st, "K", "1");
   assert.ok(res.killed);
   assert.strictEqual(T.guard(st, "1").state, "dead");
   assert.strictEqual(st.bodies.length, 1);
@@ -53,47 +53,47 @@ test("a knife from behind is silent: 95%", () => {
 
 test("a knife from the front needs a roll; a miss makes him shout", () => {
   const st = game();
-  clearSquad(st, ["A"]);
-  place(st, "A", 6, 13, "crawl"); // in front of Sentry 1
-  // he'd see Ashby there, so turn him away for the set-up
+  clearSquad(st, ["W"]);
+  place(st, "W", 6, 13, "crawl"); // in front of Sentry 1
+  // he'd see Walsh there, so turn him away for the set-up
   const g = T.guard(st, "1");
   g.face = 270;
-  place(st, "A", 6, 11);
-  g.face = 270; // now facing Ashby (north)
-  const t = Rules.actions(st, "A").knife.find(x => x.id === "1");
+  place(st, "W", 6, 11);
+  g.face = 270; // now facing Walsh (north)
+  const t = Rules.actions(st, "W").knife.find(x => x.id === "1");
   assert.ok(t && !t.quiet && t.pct === 75);
   st.forcePct = [76];
-  const res = Rules.knife(st, "A", "1");
+  const res = Rules.knife(st, "W", "1");
   assert.ok(!res.killed);
   assert.strictEqual(g.state, "alerted");
 });
 
 test("the knife man's +1 makes a front knife 85%", () => {
   const st = game();
-  clearSquad(st, ["D"]);
-  place(st, "D", 6, 11, "crawl");
+  clearSquad(st, ["K"]);
+  place(st, "K", 6, 11, "crawl");
   T.guard(st, "1").face = 270;
-  assert.strictEqual(Rules.actions(st, "D").knife.find(x => x.id === "1").pct, 85);
+  assert.strictEqual(Rules.actions(st, "K").knife.find(x => x.id === "1").pct, 85);
   st.forcePct = [85];
-  const res = Rules.knife(st, "D", "1");
+  const res = Rules.knife(st, "K", "1");
   assert.ok(res.killed);
 });
 
 test("a sneaking step beside a guard is heard: he turns round and spots you on 2+", () => {
   const st = game();
-  clearSquad(st, ["A"]);
-  place(st, "A", 6, 10, "sneak"); // Sentry 1 at 6,12 looks south
+  clearSquad(st, ["W"]);
+  place(st, "W", 6, 10, "sneak"); // Sentry 1 at 6,12 looks south
   st.forceDice = [2];
-  const res = Rules.moveCommando(st, "A", 6, 11);
+  const res = Rules.moveCommando(st, "W", 6, 11);
   assert.ok(res.ok && res.spotted);
   assert.strictEqual(T.guard(st, "1").state, "alerted");
 });
 
 test("crawling up behind a guard is silent", () => {
   const st = game();
-  clearSquad(st, ["D"]);
-  place(st, "D", 6, 9, "crawl");
-  const res = Rules.moveCommando(st, "D", 6, 11);
+  clearSquad(st, ["K"]);
+  place(st, "K", 6, 9, "crawl");
+  const res = Rules.moveCommando(st, "K", 6, 11);
   assert.ok(res.ok && !res.spotted);
   assert.strictEqual(T.guard(st, "1").state, "calm");
 });
@@ -132,16 +132,16 @@ test("an alerted guard fires in the guards' turn and the alarm goes up", () => {
 
 test("silencing an alerted guard before the guards' turn stops the alarm", () => {
   const st = game();
-  clearSquad(st, ["A"]);
+  clearSquad(st, ["W"]);
   const g = T.guard(st, "1");
   g.face = 270;
-  place(st, "A", 6, 9, "sneak");
-  T.alert(st, g, 6, 9, "Capt. Ashby");
+  place(st, "W", 6, 9, "sneak");
+  T.alert(st, g, 6, 9, "Capt. Walsh");
   st.forcePct = [1];
-  const res = Rules.shoot(st, "A", "1");
+  const res = Rules.shoot(st, "W", "1");
   assert.ok(res.killed);
-  // move Ashby back out of sight of anyone else
-  place(st, "A", 0, 9);
+  // move Walsh back out of sight of anyone else
+  place(st, "W", 0, 9);
   st.guards.forEach(x => { if (x.state === "alerted") x.state = "calm"; }); // only the shout's echoes, not the test
   Rules.endTurn(st);
   assert.ok(!st.alarm);
@@ -149,19 +149,19 @@ test("silencing an alerted guard before the guards' turn stops the alarm", () =>
 
 test("the dog smells a man two squares away and its handler is alerted", () => {
   const st = game();
-  clearSquad(st, ["M"]);
-  place(st, "M", 21, 11, "crawl");
-  Rules.moveCommando(st, "M", 21, 13);
+  clearSquad(st, ["S"]);
+  place(st, "S", 21, 11, "crawl");
+  Rules.moveCommando(st, "S", 21, 13);
   assert.strictEqual(T.guard(st, "4").state, "alerted");
 });
 
 test("a guard who sees a body is alerted", () => {
   const st = game();
-  clearSquad(st, ["D"]);
-  place(st, "D", 6, 11, "crawl");
+  clearSquad(st, ["K"]);
+  place(st, "K", 6, 11, "crawl");
   st.forcePct = [1];
-  Rules.knife(st, "D", "1");
-  place(st, "D", 0, 13);
+  Rules.knife(st, "K", "1");
+  place(st, "K", 0, 13);
   const g2 = T.guard(st, "2");
   g2.c = 6; g2.r = 9; g2.face = 90; // three squares north of the body, looking at it
   T.bodiesCheck(st);
@@ -170,8 +170,8 @@ test("a guard who sees a body is alerted", () => {
 
 test("the searchlight's guard sees anyone in the beam", () => {
   const st = game();
-  clearSquad(st, ["A"]);
-  place(st, "A", 12, 9, "crawl");
+  clearSquad(st, ["W"]);
+  place(st, "W", 12, 9, "crawl");
   st.beam = Rules.angleTo({ x: 20, y: 7 }, { x: 12.5, y: 9.5 });
   assert.ok(Rules.inBeam(st, 12, 9));
   const tg = st.guards.find(g => g.tower);
@@ -181,30 +181,30 @@ test("the searchlight's guard sees anyone in the beam", () => {
 
 test("dragging a body means crawling", () => {
   const st = game();
-  clearSquad(st, ["D"]);
-  place(st, "D", 6, 11, "crawl");
+  clearSquad(st, ["K"]);
+  place(st, "K", 6, 11, "crawl");
   st.forcePct = [1];
-  Rules.knife(st, "D", "1");
-  assert.ok(Rules.drag(st, "D"));
-  assert.ok(!Rules.setPace(st, "D", "run"));
-  const reach = Rules.reachable(st, T.man(st, "D"));
+  Rules.knife(st, "K", "1");
+  assert.ok(Rules.drag(st, "K"));
+  assert.ok(!Rules.setPace(st, "K", "run"));
+  const reach = Rules.reachable(st, T.man(st, "K"));
   const far = Math.max(...[...reach.values()].map(n => n.d));
   assert.strictEqual(far, 2);
 });
 
 test("a dragged body follows one square behind", () => {
   const st = game();
-  clearSquad(st, ["D"]);
-  place(st, "D", 6, 11, "crawl");
+  clearSquad(st, ["K"]);
+  place(st, "K", 6, 11, "crawl");
   st.forcePct = [1];
-  Rules.knife(st, "D", "1");
+  Rules.knife(st, "K", "1");
   st.squad.forEach(m => { m.moved = false; });
-  Rules.drag(st, "D");
-  Rules.moveCommando(st, "D", 6, 13);
+  Rules.drag(st, "K");
+  Rules.moveCommando(st, "K", 6, 13);
   const b = st.bodies[0];
-  const d = T.man(st, "D");
+  const d = T.man(st, "K");
   const walked = d.path;
-  // the body is on the square Doyle came from on his last step
+  // the body is on the square Kerr came from on his last step
   assert.deepStrictEqual([b.c, b.r], walked.length > 1 ? walked[walked.length - 2] : [6, 11]);
 });
 
@@ -229,28 +229,28 @@ test("a suspicious guard goes to look, then gives up", () => {
 
 test("the preview says who would hear and see you", () => {
   const st = game();
-  clearSquad(st, ["A"]);
-  place(st, "A", 6, 10, "run");
-  const p = Rules.previewMove(st, "A", 6, 11);
+  clearSquad(st, ["W"]);
+  place(st, "W", 6, 10, "run");
+  const p = Rules.previewMove(st, "W", 6, 11);
   assert.ok(p.heard.includes("Sentry 1"));
 });
 
 test("the job is done with the papers, the charge set and everyone out", () => {
   const st = game();
-  clearSquad(st, ["A"]);
+  clearSquad(st, ["W"]);
   st.charge = true;
-  st.papers = { where: "carried", carrier: "A", c: null, r: null };
-  place(st, "A", 2, 10, "crawl");
-  Rules.moveCommando(st, "A", 1, 10);
+  st.papers = { where: "carried", carrier: "W", c: null, r: null };
+  place(st, "W", 2, 10, "crawl");
+  Rules.moveCommando(st, "W", 1, 10);
   assert.ok(st.over && st.over.win);
   assert.strictEqual(st.over.rating, "Ghosts");
 });
 
 test("the papers fall when their carrier is shot, and can be picked up", () => {
   const st = game();
-  clearSquad(st, ["A", "D"]);
-  st.papers = { where: "carried", carrier: "A", c: null, r: null };
-  place(st, "A", 8, 8);
+  clearSquad(st, ["W", "K"]);
+  st.papers = { where: "carried", carrier: "W", c: null, r: null };
+  place(st, "W", 8, 8);
   st.alarm = true;
   st.forcePct = [1];
   const g = T.guard(st, "3");
@@ -258,15 +258,15 @@ test("the papers fall when their carrier is shot, and can be picked up", () => {
   // just this guard's shot
   st.guards.forEach(x => { if (x !== g) x.state = "dead"; });
   Rules.endTurn(st);
-  assert.ok(!T.man(st, "A").alive);
+  assert.ok(!T.man(st, "W").alive);
   assert.strictEqual(st.papers.where, "ground");
 });
 
 test("sneaking past a guard at a distance in the dark goes unseen", () => {
   const st = game();
-  clearSquad(st, ["R"]);
-  place(st, "R", 1, 12, "sneak");
-  const res = Rules.moveCommando(st, "R", 3, 11);
+  clearSquad(st, ["D"]);
+  place(st, "D", 1, 12, "sneak");
+  const res = Rules.moveCommando(st, "D", 3, 11);
   assert.ok(res.ok && !res.spotted);
 });
 
@@ -310,49 +310,49 @@ test("two hundred games of random moves run without errors and end sensibly", ()
 
 test("a thrown stone makes the guards who hear it go and look there", () => {
   const st = game();
-  clearSquad(st, ["D"]);
-  place(st, "D", 8, 8, "crawl");
+  clearSquad(st, ["K"]);
+  place(st, "K", 8, 8, "crawl");
   const g = T.guard(st, "3");
   g.c = 11; g.r = 6;
-  const p = Rules.previewStone(st, "D", 12, 7);
+  const p = Rules.previewStone(st, "K", 12, 7);
   assert.ok(p.heard.includes("Sentry 3"));
-  assert.ok(Rules.throwStone(st, "D", 12, 7));
+  assert.ok(Rules.throwStone(st, "K", 12, 7));
   assert.strictEqual(g.state, "suspicious");
   assert.deepStrictEqual(g.spot, [12, 7]);
-  assert.ok(T.man(st, "D").acted);
+  assert.ok(T.man(st, "K").acted);
 });
 
 test("a stone can't go further than six squares or onto a roof", () => {
   const st = game();
-  clearSquad(st, ["D"]);
-  place(st, "D", 4, 9, "crawl");
-  assert.ok(!Rules.throwStone(st, "D", 12, 9), "eight squares away");
-  assert.ok(!Rules.throwStone(st, "D", 8, 5), "the HQ roof");
+  clearSquad(st, ["K"]);
+  place(st, "K", 4, 9, "crawl");
+  assert.ok(!Rules.throwStone(st, "K", 12, 9), "eight squares away");
+  assert.ok(!Rules.throwStone(st, "K", 8, 5), "the HQ roof");
 });
 
 test("shooting out the lamp makes the yard dark", () => {
   const st = game();
-  clearSquad(st, ["R"]);
-  place(st, "R", 6, 8, "crawl");
-  assert.ok(Rules.actions(st, "R").shoot.some(x => x.id === "lamp"), "the lamp is a target");
+  clearSquad(st, ["D"]);
+  place(st, "D", 6, 8, "crawl");
+  assert.ok(Rules.actions(st, "D").shoot.some(x => x.id === "lamp"), "the lamp is a target");
   st.forcePct = [1];
-  Rules.shoot(st, "R", "lamp");
+  Rules.shoot(st, "D", "lamp");
   assert.ok(!st.lampOn);
   assert.ok(!Rules.inLamp(st, 12, 8));
   st.squad.forEach(m => { m.acted = false; });
-  assert.ok(!Rules.actions(st, "R").shoot.some(x => x.id === "lamp"), "nothing left to shoot out");
+  assert.ok(!Rules.actions(st, "D").shoot.some(x => x.id === "lamp"), "nothing left to shoot out");
 });
 
 test("a man on overwatch shoots the first guard who walks into his view", () => {
   const st = game();
-  clearSquad(st, ["R"]);
-  // only Sentry 2, walking south past the radar hut; Rees waits east of it
+  clearSquad(st, ["D"]);
+  // only Sentry 2, walking south past the radar hut; Drummond waits east of it
   st.guards.forEach(g => { if (g.id !== "2") g.state = "dead"; });
   st.dog.alive = false;
-  place(st, "R", 20, 13, "crawl");
+  place(st, "D", 20, 13, "crawl");
   const g2 = T.guard(st, "2");
   for (let turn = 0; turn < 3 && g2.state !== "dead"; turn++) {
-    assert.ok(Rules.overwatch(st, "R"));
+    assert.ok(Rules.overwatch(st, "D"));
     st.forceDice = [6];
     st.forcePct = [1];
     Rules.endTurn(st);
@@ -363,8 +363,8 @@ test("a man on overwatch shoots the first guard who walks into his view", () => 
 
 test("once the alarm is up, guards hunt where they last saw you, not where you are", () => {
   const st = game();
-  clearSquad(st, ["A"]);
-  place(st, "A", 0, 3, "crawl"); // in the woods, far from anyone
+  clearSquad(st, ["W"]);
+  place(st, "W", 0, 3, "crawl"); // in the woods, far from anyone
   st.alarm = true;
   st.guards.forEach(g => { if (g.state !== "dead") g.state = "hunting"; });
   st.leads = { old: { c: 6, r: 3 } };
@@ -372,7 +372,7 @@ test("once the alarm is up, guards hunt where they last saw you, not where you a
   const g1 = T.guard(st, "1");
   const d0 = Math.hypot(g1.c - 6, g1.r - 3);
   Rules.endTurn(st);
-  assert.ok(T.man(st, "A").alive, "nobody could see him, so nobody shot him");
+  assert.ok(T.man(st, "W").alive, "nobody could see him, so nobody shot him");
   assert.ok(Math.hypot(g1.c - 6, g1.r - 3) < d0, "Sentry 1 went towards the lead");
 });
 
@@ -403,10 +403,10 @@ test("the clock starts at 02:40 and dawn comes at the last round", () => {
 test("freezing: a guard who'd see him has to roll, and a low roll misses him", () => {
   const st = game();
   st.lampOn = false; // no lamp light in the way of the sums
-  clearSquad(st, ["D"]);
-  place(st, "D", 11, 6, "sneak"); // three squares in front of Sentry 3 at 14,6: he'd see him
-  assert.ok(Rules.freeze(st, "D"));
-  const d = T.man(st, "D");
+  clearSquad(st, ["K"]);
+  place(st, "K", 11, 6, "sneak"); // three squares in front of Sentry 3 at 14,6: he'd see him
+  assert.ok(Rules.freeze(st, "K"));
+  const d = T.man(st, "K");
   assert.ok(d.moved && d.acted, "freezing takes his whole turn");
   const g = T.guard(st, "3");
   st.forceDice = [3]; // needs 4
@@ -422,10 +422,10 @@ test("freezing: a guard who'd see him has to roll, and a low roll misses him", (
 test("freezing: a good roll spots him", () => {
   const st = game();
   st.lampOn = false; // no lamp light in the way of the sums
-  clearSquad(st, ["D"]);
-  place(st, "D", 12, 6, "sneak"); // two squares in front of Sentry 3: lying flat, still close enough to be seen
-  Rules.freeze(st, "D");
-  assert.strictEqual(T.man(st, "D").pace, "crawl", "he drops flat to freeze");
+  clearSquad(st, ["K"]);
+  place(st, "K", 12, 6, "sneak"); // two squares in front of Sentry 3: lying flat, still close enough to be seen
+  Rules.freeze(st, "K");
+  assert.strictEqual(T.man(st, "K").pace, "crawl", "he drops flat to freeze");
   const g = T.guard(st, "3");
   st.forceDice = [5];
   T.lookAround(st, g);
@@ -449,11 +449,11 @@ test("lying flat: a guard sees a crawling man only 2 squares off, not 3; dawn ad
 test("lying flat: the preview and the move agree a crawl 3 squares off goes unseen", () => {
   const st = game();
   st.lampOn = false; // no lamp light in the way
-  clearSquad(st, ["A"]);
-  place(st, "A", 11, 8, "crawl"); // crawls up to 11,6, three squares in front of Sentry 3
-  const p = Rules.previewMove(st, "A", 11, 6);
+  clearSquad(st, ["W"]);
+  place(st, "W", 11, 8, "crawl"); // crawls up to 11,6, three squares in front of Sentry 3
+  const p = Rules.previewMove(st, "W", 11, 6);
   assert.ok(!p.seen.includes("Sentry 3"), "the preview says he isn't seen");
-  const res = Rules.moveCommando(st, "A", 11, 6);
+  const res = Rules.moveCommando(st, "W", 11, 6);
   assert.ok(res.ok && !res.spotted, "and he isn't");
   T.lookAround(st, T.guard(st, "3"));
   assert.strictEqual(T.guard(st, "3").state, "calm", "lying there, still unseen");
@@ -462,21 +462,21 @@ test("lying flat: the preview and the move agree a crawl 3 squares off goes unse
 test("freezing: easier to spot close up or lit, harder lying flat; even right beside him a 1 misses him", () => {
   const st = game();
   st.lampOn = false; // no lamp light in the way of the sums
-  clearSquad(st, ["D"]);
+  clearSquad(st, ["K"]);
   const g = T.guard(st, "3");
-  place(st, "D", 11, 6, "crawl");
-  Rules.freeze(st, "D");
-  assert.strictEqual(Rules.freezeNeed(st, g, T.man(st, "D")), 5, "lying flat, three squares off");
-  place(st, "D", 12, 6);
-  assert.strictEqual(Rules.freezeNeed(st, g, T.man(st, "D")), 3, "two squares off");
-  place(st, "D", 13, 6);
-  assert.strictEqual(Rules.freezeNeed(st, g, T.man(st, "D")), 3, "right beside him, lying flat: 3+");
+  place(st, "K", 11, 6, "crawl");
+  Rules.freeze(st, "K");
+  assert.strictEqual(Rules.freezeNeed(st, g, T.man(st, "K")), 5, "lying flat, three squares off");
+  place(st, "K", 12, 6);
+  assert.strictEqual(Rules.freezeNeed(st, g, T.man(st, "K")), 3, "two squares off");
+  place(st, "K", 13, 6);
+  assert.strictEqual(Rules.freezeNeed(st, g, T.man(st, "K")), 3, "right beside him, lying flat: 3+");
   st.forceDice = [2];
   T.lookAround(st, g);
   assert.strictEqual(g.state, "calm", "a 2 misses him");
-  T.man(st, "D").pace = "sneak";
-  T.man(st, "D").frozenRolls = {};
-  assert.strictEqual(Rules.freezeNeed(st, g, T.man(st, "D")), 2, "crouched beside him: 2+");
+  T.man(st, "K").pace = "sneak";
+  T.man(st, "K").frozenRolls = {};
+  assert.strictEqual(Rules.freezeNeed(st, g, T.man(st, "K")), 2, "crouched beside him: 2+");
   st.forceDice = [1];
   T.lookAround(st, g);
   assert.strictEqual(g.state, "calm", "a 1 always fails");
@@ -484,34 +484,34 @@ test("freezing: easier to spot close up or lit, harder lying flat; even right be
 
 test("freezing in the lamp light is riskier", () => {
   const st = game();
-  clearSquad(st, ["D"]);
-  place(st, "D", 11, 6, "sneak"); // in the lamp's light, three squares from Sentry 3
-  Rules.freeze(st, "D");
-  assert.strictEqual(Rules.freezeNeed(st, T.guard(st, "3"), T.man(st, "D")), 4, "lit: 4+ even lying flat (5+ in the dark)");
+  clearSquad(st, ["K"]);
+  place(st, "K", 11, 6, "sneak"); // in the lamp's light, three squares from Sentry 3
+  Rules.freeze(st, "K");
+  assert.strictEqual(Rules.freezeNeed(st, T.guard(st, "3"), T.man(st, "K")), 4, "lit: 4+ even lying flat (5+ in the dark)");
 });
 
 test("a frozen man thaws when his next turn starts", () => {
   const st = game();
-  clearSquad(st, ["R"]);
-  place(st, "R", 1, 12, "crawl");
-  Rules.freeze(st, "R");
+  clearSquad(st, ["D"]);
+  place(st, "D", 1, 12, "crawl");
+  Rules.freeze(st, "D");
   Rules.endTurn(st);
-  const r = T.man(st, "R");
+  const r = T.man(st, "D");
   assert.ok(!r.frozen && !r.moved && !r.acted);
 });
 
 test("binoculars: only the leader has them, and they use his action", () => {
   const st = game();
-  assert.ok(!Rules.binoculars(st, "D"), "Doyle has none");
-  assert.ok(Rules.binoculars(st, "A"));
-  assert.ok(T.man(st, "A").acted);
-  assert.ok(!Rules.binoculars(st, "A"), "once a turn");
+  assert.ok(!Rules.binoculars(st, "K"), "Kerr has none");
+  assert.ok(Rules.binoculars(st, "W"));
+  assert.ok(T.man(st, "W").acted);
+  assert.ok(!Rules.binoculars(st, "W"), "once a turn");
 });
 
 test("binoculars show where the guards near him will go next, without changing the game", () => {
   const st = game();
   assert.deepStrictEqual(Rules.forecast(st), [], "nothing until he looks");
-  Rules.binoculars(st, "A"); // Ashby at 1,9
+  Rules.binoculars(st, "W"); // Walsh at 1,9
   const before = JSON.stringify(Object.assign({}, st, { rand: null }));
   const f = Rules.forecast(st);
   assert.strictEqual(JSON.stringify(Object.assign({}, st, { rand: null })), before, "the real game is untouched");
@@ -532,10 +532,10 @@ test("chances read as percentages: 4+ is 50%, 6+ is 17%, a sure thing is 100%", 
 
 test("every roll's event says what was rolled and what it needed", () => {
   const st = game();
-  clearSquad(st, ["A"]);
-  place(st, "A", 6, 9, "sneak");
+  clearSquad(st, ["W"]);
+  place(st, "W", 6, 9, "sneak");
   st.forcePct = [99];
-  Rules.shoot(st, "A", "1");
+  Rules.shoot(st, "W", "1");
   const miss = st.events.find(e => e.type === "miss");
   // Welrod at 3 squares: 70% - 2 x 10%
   assert.ok(miss && miss.roll === 99 && miss.pct === 50, JSON.stringify(miss));
@@ -543,8 +543,8 @@ test("every roll's event says what was rolled and what it needed", () => {
 
 test("a guard's rifle shot is logged with its roll", () => {
   const st = game();
-  clearSquad(st, ["A"]);
-  place(st, "A", 8, 8);
+  clearSquad(st, ["W"]);
+  place(st, "W", 8, 8);
   st.alarm = true;
   const g = T.guard(st, "3");
   g.c = 8; g.r = 7; g.face = 90; g.state = "hunting";
@@ -566,19 +566,19 @@ test("who would hear a noise, without changing anything", () => {
 
 test("a knife from behind that rolls over 95: he struggles and shouts", () => {
   const st = game();
-  clearSquad(st, ["D"]);
-  place(st, "D", 6, 11, "crawl");
+  clearSquad(st, ["K"]);
+  place(st, "K", 6, 11, "crawl");
   st.forcePct = [96];
-  const res = Rules.knife(st, "D", "1");
+  const res = Rules.knife(st, "K", "1");
   assert.ok(!res.killed);
   assert.strictEqual(T.guard(st, "1").state, "alerted");
 });
 
 test("a frozen man right behind a guard: when the guard feels for him he rolls too", () => {
   const st = game();
-  clearSquad(st, ["D"]);
-  place(st, "D", 6, 11, "crawl"); // right behind Sentry 1 at 6,12
-  Rules.freeze(st, "D");
+  clearSquad(st, ["K"]);
+  place(st, "K", 6, 11, "crawl"); // right behind Sentry 1 at 6,12
+  Rules.freeze(st, "K");
   st.forceDice = [1, 1, 1, 1, 1, 1, 1, 1];
   Rules.endTurn(st);
   assert.notStrictEqual(T.guard(st, "1").state, "alerted", "a 1: he didn't feel him");
@@ -586,60 +586,60 @@ test("a frozen man right behind a guard: when the guard feels for him he rolls t
 
 test("no kill is ever more than 95%", () => {
   const st = game();
-  clearSquad(st, ["D", "M"]);
-  place(st, "D", 6, 11, "crawl");
-  place(st, "M", 5, 11, "crawl");
-  Rules.actions(st, "D").knife.forEach(t => assert.ok(t.pct <= 95));
-  Rules.actions(st, "M").shoot.forEach(t => assert.ok(t.pct <= 95));
+  clearSquad(st, ["K", "S"]);
+  place(st, "K", 6, 11, "crawl");
+  place(st, "S", 5, 11, "crawl");
+  Rules.actions(st, "K").knife.forEach(t => assert.ok(t.pct <= 95));
+  Rules.actions(st, "S").shoot.forEach(t => assert.ok(t.pct <= 95));
 });
 
 test("moving in view is a roll: a 1 and he misses you", () => {
   const st = game();
-  clearSquad(st, ["A"]);
-  place(st, "A", 6, 10, "sneak");
+  clearSquad(st, ["W"]);
+  place(st, "W", 6, 10, "sneak");
   st.forceDice = [1];
-  const res = Rules.moveCommando(st, "A", 6, 11);
+  const res = Rules.moveCommando(st, "W", 6, 11);
   assert.ok(res.ok && !res.spotted);
   assert.notStrictEqual(T.guard(st, "1").state, "alerted");
 });
 
 test("spotting a moving man: 2+ close up, 4+ further off; the preview gives the chance", () => {
   const st = game();
-  clearSquad(st, ["A"]);
+  clearSquad(st, ["W"]);
   const g = T.guard(st, "3"); // 14,6 looking west
   assert.strictEqual(Rules.moveNeed(st, g, 12, 6), 2);
   assert.strictEqual(Rules.moveNeed(st, g, 8, 6), 4);
-  place(st, "A", 8, 8, "run");
-  const p = Rules.previewMove(st, "A", 8, 6);
+  place(st, "W", 8, 8, "run");
+  const p = Rules.previewMove(st, "W", 8, 6);
   assert.strictEqual(p.spotChance["Sentry 3"], 50);
 });
 
 test("one roll a guard for each move", () => {
   const st = game();
-  clearSquad(st, ["A"]);
-  place(st, "A", 9, 7, "run"); // runs west along row 7 in front of Sentry 3, mid range
+  clearSquad(st, ["W"]);
+  place(st, "W", 9, 7, "run"); // runs west along row 7 in front of Sentry 3, mid range
   st.forceDice = [1, 6, 6, 6];
-  Rules.moveCommando(st, "A", 5, 7);
+  Rules.moveCommando(st, "W", 5, 7);
   assert.notStrictEqual(T.guard(st, "3").state, "alerted", "he missed him once, and doesn't roll again this move");
 });
 
 test("a knife says where the knife man struck from, so the board can show him lunge", () => {
   const st = game();
-  clearSquad(st, ["D"]);
-  place(st, "D", 6, 11, "crawl");
+  clearSquad(st, ["K"]);
+  place(st, "K", 6, 11, "crawl");
   st.forcePct = [1];
-  Rules.knife(st, "D", "1");
+  Rules.knife(st, "K", "1");
   const e = st.events.find(x => x.type === "knife");
   assert.deepStrictEqual([e.fc, e.fr, e.c, e.r], [6, 11, 6, 12]);
 });
 
 test("a knife that fails says so, and where from", () => {
   const st = game();
-  clearSquad(st, ["D"]);
-  place(st, "D", 6, 11, "crawl");
+  clearSquad(st, ["K"]);
+  place(st, "K", 6, 11, "crawl");
   T.guard(st, "1").face = 270;
   st.forcePct = [100];
-  Rules.knife(st, "D", "1");
+  Rules.knife(st, "K", "1");
   const e = st.events.find(x => x.type === "miss");
   assert.ok(e.knife, "marked as a knife miss");
   assert.deepStrictEqual([e.fc, e.fr], [6, 11]);
@@ -647,9 +647,9 @@ test("a knife that fails says so, and where from", () => {
 
 test("a stone's event says where it was thrown from and where it lands, then its noise", () => {
   const st = game();
-  clearSquad(st, ["D"]);
-  place(st, "D", 8, 8, "crawl");
-  Rules.throwStone(st, "D", 12, 7);
+  clearSquad(st, ["K"]);
+  place(st, "K", 8, 8, "crawl");
+  Rules.throwStone(st, "K", 12, 7);
   const i = st.events.findIndex(x => x.type === "stone");
   const e = st.events[i];
   assert.deepStrictEqual([e.fc, e.fr, e.c, e.r], [8, 8, 12, 7]);
@@ -687,15 +687,15 @@ test("without asking for steps, the guards' turn keeps none", () => {
 test("a guard reacts mid-walk: the walk is kept in stages, stopping where he reacts", () => {
   const st = game();
   st.recordSteps = true;
-  clearSquad(st, ["A"]);
-  place(st, "A", 6, 7, "sneak"); // Sentry 1 at 6,12 looks south; Ashby sneaks up behind him
-  const seq = T.man(st, "A").moveSeq;
+  clearSquad(st, ["W"]);
+  place(st, "W", 6, 7, "sneak"); // Sentry 1 at 6,12 looks south; Walsh sneaks up behind him
+  const seq = T.man(st, "W").moveSeq;
   st.forceDice = [1, 1, 1, 1];  // he hears but never spots him
-  Rules.moveCommando(st, "A", 6, 11);
+  Rules.moveCommando(st, "W", 6, 11);
   assert.ok(st.steps.length >= 2, "he walks up, then Sentry 1 hears him");
   // first he walks up to the square, and the guard hasn't noticed yet
   const walk = st.steps[0];
-  const me = walk.snap.squad.find(m => m.id === "A");
+  const me = walk.snap.squad.find(m => m.id === "W");
   const last = me.path[me.path.length - 1];
   assert.deepStrictEqual([me.c, me.r], last, "he stands where this stage's walk ends");
   assert.ok(me.moveSeq > seq, "a new walk on screen");
@@ -703,10 +703,10 @@ test("a guard reacts mid-walk: the walk is kept in stages, stopping where he rea
   // then the guard reacts, with him standing still
   const react = st.steps[1];
   assert.ok(react.snap.guards.find(g => g.id === "1").state !== "calm", "now he reacts");
-  assert.deepStrictEqual(react.snap.squad.find(m => m.id === "A").path, []);
+  assert.deepStrictEqual(react.snap.squad.find(m => m.id === "W").path, []);
   assert.ok(react.events > walk.events, "his reaction's events come with it");
   // the rest of the walk is a later walk
-  const end = T.man(st, "A");
+  const end = T.man(st, "W");
   assert.ok(end.moveSeq > me.moveSeq);
   assert.deepStrictEqual([end.c, end.r], [6, 11]);
 });
@@ -714,11 +714,11 @@ test("a guard reacts mid-walk: the walk is kept in stages, stopping where he rea
 test("a stone is kept in the air first: the guard only turns after it lands", () => {
   const st = game();
   st.recordSteps = true;
-  clearSquad(st, ["D"]);
-  place(st, "D", 8, 8, "crawl");
+  clearSquad(st, ["K"]);
+  place(st, "K", 8, 8, "crawl");
   const g = T.guard(st, "3");
   g.c = 11; g.r = 6;
-  Rules.throwStone(st, "D", 12, 7);
+  Rules.throwStone(st, "K", 12, 7);
   assert.strictEqual(st.steps.length, 1);
   assert.strictEqual(st.steps[0].snap.guards.find(x => x.id === "3").state, "calm", "not yet: the stone is in the air");
   assert.strictEqual(g.state, "suspicious", "then he hears it");
@@ -727,29 +727,29 @@ test("a stone is kept in the air first: the guard only turns after it lands", ()
 test("a shot is kept in flight first: the target falls after it", () => {
   const st = game();
   st.recordSteps = true;
-  clearSquad(st, ["R"]);
-  place(st, "R", 6, 6, "crawl");
-  const t = Rules.actions(st, "R").shoot.find(x => x.id === "1");
+  clearSquad(st, ["D"]);
+  place(st, "D", 6, 6, "crawl");
+  const t = Rules.actions(st, "D").shoot.find(x => x.id === "1");
   assert.ok(t, "Sentry 1 in range");
   st.forcePct = [1];
-  Rules.shoot(st, "R", "1");
+  Rules.shoot(st, "D", "1");
   assert.strictEqual(st.steps[0].snap.guards.find(x => x.id === "1").state !== "dead", true, "still standing while it flies");
   assert.strictEqual(T.guard(st, "1").state, "dead");
 });
 
 test("without recordSteps, orders keep no steps", () => {
   const st = game();
-  clearSquad(st, ["D"]);
-  place(st, "D", 8, 8, "crawl");
-  Rules.throwStone(st, "D", 12, 7);
+  clearSquad(st, ["K"]);
+  place(st, "K", 8, 8, "crawl");
+  Rules.throwStone(st, "K", 12, 7);
   assert.ok(!st.steps || st.steps.length === 0);
 });
 
 test("every square he can reach is shown at the quietest pace that gets him there", () => {
   const st = game();
-  clearSquad(st, ["A"]);
-  place(st, "A", 1, 9, "run");
-  const m = T.man(st, "A");
+  clearSquad(st, ["W"]);
+  place(st, "W", 1, 9, "run");
+  const m = T.man(st, "W");
   const reach = Rules.reachByPace(st, m);
   // how many steps each square takes, walking (the run reach has every square)
   const steps = Rules.reachable(st, Object.assign({}, m, { pace: "run" }));
@@ -764,90 +764,90 @@ test("every square he can reach is shown at the quietest pace that gets him ther
 
 test("dragging a body, only crawl squares", () => {
   const st = game();
-  clearSquad(st, ["A"]);
-  place(st, "A", 1, 9, "crawl");
-  T.man(st, "A").dragging = "x";
-  const reach = Rules.reachByPace(st, T.man(st, "A"));
+  clearSquad(st, ["W"]);
+  place(st, "W", 1, 9, "crawl");
+  T.man(st, "W").dragging = "x";
+  const reach = Rules.reachByPace(st, T.man(st, "W"));
   assert.ok(reach.size > 0 && [...reach.values()].every(n => n.pace === "crawl"));
 });
 
 test("clicking a square walks there at that square's pace; the hover preview changes nothing", () => {
   const st = game();
-  clearSquad(st, ["A"]);
-  place(st, "A", 1, 9, "run");
-  const crawlSpot = [...Rules.reachByPace(st, T.man(st, "A")).values()].find(n => n.pace === "crawl");
-  const p = Rules.previewAt(st, "A", crawlSpot.c, crawlSpot.r);
+  clearSquad(st, ["W"]);
+  place(st, "W", 1, 9, "run");
+  const crawlSpot = [...Rules.reachByPace(st, T.man(st, "W")).values()].find(n => n.pace === "crawl");
+  const p = Rules.previewAt(st, "W", crawlSpot.c, crawlSpot.r);
   assert.strictEqual(p.pace, "crawl");
-  assert.strictEqual(T.man(st, "A").pace, "run", "the preview changes nothing");
-  const res = Rules.moveAt(st, "A", crawlSpot.c, crawlSpot.r);
+  assert.strictEqual(T.man(st, "W").pace, "run", "the preview changes nothing");
+  const res = Rules.moveAt(st, "W", crawlSpot.c, crawlSpot.r);
   assert.ok(res.ok);
-  assert.strictEqual(T.man(st, "A").pace, "crawl", "he crawled there");
-  assert.strictEqual(Rules.reachByPace(st, T.man(st, "A")).size, 0, "he has moved: nowhere else this turn");
+  assert.strictEqual(T.man(st, "W").pace, "crawl", "he crawled there");
+  assert.strictEqual(Rules.reachByPace(st, T.man(st, "W")).size, 0, "he has moved: nowhere else this turn");
 });
 
 // ---- Dragging (v22: why you sometimes can't) ----
-// Doyle beside a body, nobody else about
+// Kerr beside a body, nobody else about
 function besideBody() {
   const st = game();
-  clearSquad(st, ["D"]);
-  place(st, "D", 3, 11, "crawl");
+  clearSquad(st, ["K"]);
+  place(st, "K", 3, 11, "crawl");
   st.bodies.push({ id: "b9", c: 4, r: 11, kind: "guard", path: [], moveSeq: 0 });
   return st;
 }
 
 test("dragging: before he moves it's free, and he can still act", () => {
   const st = besideBody();
-  assert.strictEqual(Rules.actions(st, "D").drag, "b9");
-  assert.strictEqual(Rules.actions(st, "D").dragForAction, false);
-  assert.ok(Rules.drag(st, "D"));
-  const d = T.man(st, "D");
+  assert.strictEqual(Rules.actions(st, "K").drag, "b9");
+  assert.strictEqual(Rules.actions(st, "K").dragForAction, false);
+  assert.ok(Rules.drag(st, "K"));
+  const d = T.man(st, "K");
   assert.ok(!d.acted && !d.moved, "still his move and his action");
 });
 
 test("dragging: after moving it takes his action and gives a second move, crawling", () => {
   const st = besideBody();
-  const d = T.man(st, "D");
+  const d = T.man(st, "K");
   d.moved = true;
-  const a = Rules.actions(st, "D");
+  const a = Rules.actions(st, "K");
   assert.strictEqual(a.drag, "b9", "he can still take hold");
   assert.strictEqual(a.dragForAction, true);
-  assert.ok(Rules.drag(st, "D"));
+  assert.ok(Rules.drag(st, "K"));
   assert.ok(d.acted, "it was his action");
   assert.ok(!d.moved, "he can move again");
   assert.strictEqual(d.dragging, "b9");
   // only crawl squares, and the body comes along
   const spots = [...Rules.reachByPace(st, d).values()];
   assert.ok(spots.length && spots.every(s => s.pace === "crawl"), "crawl only");
-  assert.ok(Rules.moveAt(st, "D", 1, 11).ok !== false);
+  assert.ok(Rules.moveAt(st, "K", 1, 11).ok !== false);
   assert.ok(d.moved && d.acted, "then he's done");
   assert.strictEqual(Rules.isDone(d), true);
 });
 
 test("dragging: at the end of the move he lets go, and can take hold again next turn", () => {
   const st = besideBody();
-  const d = T.man(st, "D");
-  assert.ok(Rules.drag(st, "D"));
+  const d = T.man(st, "K");
+  assert.ok(Rules.drag(st, "K"));
   const b = st.bodies.find(x => x.id === "b9");
-  assert.ok(Rules.moveAt(st, "D", 2, 11).ok !== false);
+  assert.ok(Rules.moveAt(st, "K", 2, 11).ok !== false);
   assert.strictEqual(d.dragging, null, "let go at the end of the move");
   assert.deepStrictEqual([b.c, b.r], [3, 11], "the body stays one square behind him");
   // still his action left, but not another drag this turn
-  const a = Rules.actions(st, "D");
+  const a = Rules.actions(st, "K");
   assert.strictEqual(a.drag, null, "not again this turn");
   assert.strictEqual(a.dragLater, "b9", "the menu says next turn");
   // next turn he can
   st.guards.forEach(g => { g.state = "dead"; });
   st.dog.alive = false;
   Rules.endTurn(st);
-  assert.strictEqual(Rules.actions(st, "D").drag, "b9");
+  assert.strictEqual(Rules.actions(st, "K").drag, "b9");
 });
 
 test("dragging: moved and acted, the menu says next turn", () => {
   const st = besideBody();
-  const d = T.man(st, "D");
+  const d = T.man(st, "K");
   d.moved = true;
   d.acted = true;
-  const a = Rules.actions(st, "D");
+  const a = Rules.actions(st, "K");
   assert.strictEqual(a.drag, null);
   assert.strictEqual(a.dragLater, "b9");
 });
@@ -862,14 +862,14 @@ test("kill chances: each gun's chance falls square by square", () => {
 
 test("kill chances: a knife always beats the Welrod, even point blank", () => {
   const D = Rules.D;
-  const ashby = D.squad.find(m => m.id === "A");
-  const doyle = D.squad.find(m => m.id === "D");
+  const ashby = D.squad.find(m => m.id === "W");
+  const kerr = D.squad.find(m => m.id === "K");
   const welrodBest = Rules.weaponChance(D.weapons.welrod, 1);
-  [ashby, doyle].forEach(m => {
+  [ashby, kerr].forEach(m => {
     assert.ok(Rules.knifeChance(m, false) > welrodBest, m.name + " from the front");
     assert.ok(Rules.knifeChance(m, true) > welrodBest, m.name + " from behind");
   });
-  assert.strictEqual(Rules.knifeChance(doyle, false), 85, "Doyle's +1 is worth 10%");
+  assert.strictEqual(Rules.knifeChance(kerr, false), 85, "Kerr's +1 is worth 10%");
 });
 
 test("kill chances: never above 95% or below 5%", () => {
@@ -885,11 +885,11 @@ test("kill chances: a guard's rifle is deadlier close up", () => {
 
 test("kill chances: a shot at a guard further off is listed with a lower chance", () => {
   const st = game();
-  clearSquad(st, ["R"]);
-  place(st, "R", 6, 9, "crawl"); // Sentry 1 at 6,12: 3 squares
-  const near = Rules.actions(st, "R").shoot.find(x => x.id === "1");
-  place(st, "R", 6, 5, "crawl"); // 7 squares
-  const far = Rules.actions(st, "R").shoot.find(x => x.id === "1");
+  clearSquad(st, ["D"]);
+  place(st, "D", 6, 9, "crawl"); // Sentry 1 at 6,12: 3 squares
+  const near = Rules.actions(st, "D").shoot.find(x => x.id === "1");
+  place(st, "D", 6, 5, "crawl"); // 7 squares
+  const far = Rules.actions(st, "D").shoot.find(x => x.id === "1");
   assert.ok(near && far, "in range both times");
   assert.ok(near.pct > far.pct, near.pct + " vs " + far.pct);
 });
@@ -898,26 +898,26 @@ test("kill chances: a shot at a guard further off is listed with a lower chance"
 // A man alone on open ground (the rest of the squad parked out of the way)
 function openGround() {
   const st = game();
-  clearSquad(st, ["D"]);
-  place(st, "D", 3, 9, "run");
+  clearSquad(st, ["K"]);
+  place(st, "K", 3, 9, "run");
   return st;
 }
 
 test("walking straight: along a row he stays on the row", () => {
   const st = openGround();
-  const path = Rules.pathFrom(Rules.reachable(st, T.man(st, "D")), 7, 9);
+  const path = Rules.pathFrom(Rules.reachable(st, T.man(st, "K")), 7, 9);
   assert.strictEqual(JSON.stringify(path), JSON.stringify([[4, 9], [5, 9], [6, 9], [7, 9]]));
 });
 
 test("walking straight: up a column he stays in the column", () => {
   const st = openGround();
-  const path = Rules.pathFrom(Rules.reachable(st, T.man(st, "D")), 3, 6);
+  const path = Rules.pathFrom(Rules.reachable(st, T.man(st, "K")), 3, 6);
   assert.strictEqual(JSON.stringify(path), JSON.stringify([[3, 8], [3, 7], [3, 6]]));
 });
 
 test("walking straight: a slant keeps close to the line, never more than half a square off", () => {
   const st = openGround();
-  const reach = Rules.reachable(st, T.man(st, "D"));
+  const reach = Rules.reachable(st, T.man(st, "K"));
   const [tc, tr] = [7, 11];
   const path = Rules.pathFrom(reach, tc, tr);
   assert.strictEqual(path.length, 4);
@@ -927,9 +927,9 @@ test("walking straight: a slant keeps close to the line, never more than half a 
 
 test("walking straight: he goes round a guard in the way", () => {
   const st = openGround();
-  place(st, "D", 3, 12, "run");
+  place(st, "K", 3, 12, "run");
   // Sentry 1 stands at 6,12
-  const path = Rules.pathFrom(Rules.reachable(st, T.man(st, "D")), 8, 12);
+  const path = Rules.pathFrom(Rules.reachable(st, T.man(st, "K")), 8, 12);
   assert.ok(!path.some(([c, r]) => c === 6 && r === 12), "not through the guard");
   assert.strictEqual(path.length, 5, "still the shortest way");
 });
@@ -941,9 +941,9 @@ test("the charge: the sapper sets it from any square next to the dish, not from 
   const c0 = Math.min(...cols), c1 = Math.max(...cols), r0 = Math.min(...rows), r1 = Math.max(...rows);
   const tryFrom = (c, r) => {
     const st = game();
-    clearSquad(st, ["M"]);
-    place(st, "M", c, r, "crawl");
-    return Rules.actions(st, "M").charge;
+    clearSquad(st, ["S"]);
+    place(st, "S", c, r, "crawl");
+    return Rules.actions(st, "S").charge;
   };
   assert.ok(tryFrom(c0 - 1, r0), "beside it, to the west");
   assert.ok(tryFrom(c1 + 1, r1 + 1), "diagonally off a corner");
@@ -953,15 +953,15 @@ test("the charge: the sapper sets it from any square next to the dish, not from 
 
 test("the charge: only the sapper carries it", () => {
   const st = game();
-  clearSquad(st, ["A"]);
-  place(st, "A", Rules.D.dish[0][0] - 1, Rules.D.dish[0][1], "crawl");
-  assert.ok(!Rules.actions(st, "A").charge);
+  clearSquad(st, ["W"]);
+  place(st, "W", Rules.D.dish[0][0] - 1, Rules.D.dish[0][1], "crawl");
+  assert.ok(!Rules.actions(st, "W").charge);
 });
 
 // ---- Done for the turn (Steve, v22: his marker, chip and name go grey) ----
 test("done: a man is done only once he has moved and acted", () => {
   const st = game();
-  const d = T.man(st, "D");
+  const d = T.man(st, "K");
   assert.strictEqual(Rules.isDone(d), false, "ready");
   d.moved = true;
   assert.strictEqual(Rules.isDone(d), false, "moved only: he can still act");
@@ -974,10 +974,10 @@ test("done: a man is done only once he has moved and acted", () => {
 
 test("done: freezing makes him done; a dead man is never done", () => {
   const st = game();
-  clearSquad(st, ["D"]);
-  assert.ok(Rules.freeze(st, "D"));
-  assert.strictEqual(Rules.isDone(T.man(st, "D")), true);
-  const a = T.man(st, "A");
+  clearSquad(st, ["K"]);
+  assert.ok(Rules.freeze(st, "K"));
+  assert.strictEqual(Rules.isDone(T.man(st, "K")), true);
+  const a = T.man(st, "W");
   a.moved = a.acted = true;
   a.alive = false;
   assert.strictEqual(Rules.isDone(a), false);
@@ -985,7 +985,7 @@ test("done: freezing makes him done; a dead man is never done", () => {
 
 test("done: a new turn makes everyone ready again", () => {
   const st = game();
-  const d = T.man(st, "D");
+  const d = T.man(st, "K");
   d.moved = d.acted = true;
   Rules.endTurn(st);
   if (d.alive) assert.strictEqual(Rules.isDone(d), false);
