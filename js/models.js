@@ -114,12 +114,25 @@ var Models = (function () {
     return tex(D.COLS * P, D.ROWS * P, (g, w, h) => {
       g.fillStyle = "#34401f"; g.fillRect(0, 0, w, h);
       speckle(g, w, h, ["#3f4d24", "#2b3519", "#4b5a2a", "#55602e", "#3a3a22"], 60000, 4);
-      // outside the wire: darker, longer grass
+      // outside the wire: darker, longer grass (level 1's fence)
       const F = D.fence;
-      g.fillStyle = "rgba(10,20,8,.45)";
-      g.fillRect(0, 0, (F.x0 + 0.5) * P, h);
-      g.fillRect((F.x1 + 0.5) * P, 0, w, h);
-      g.fillRect(0, 0, w, (F.y0 + 0.5) * P);
+      if (F) {
+        g.fillStyle = "rgba(10,20,8,.45)";
+        g.fillRect(0, 0, (F.x0 + 0.5) * P, h);
+        g.fillRect((F.x1 + 0.5) * P, 0, w, h);
+        g.fillRect(0, 0, w, (F.y0 + 0.5) * P);
+      }
+      // the forest floor (level 3): darker all over, needles and mud
+      if (D.level === 3) {
+        g.fillStyle = "rgba(14,18,8,.25)"; g.fillRect(0, 0, w, h);
+        speckle(g, w, h, ["rgba(70,50,30,.5)", "rgba(40,30,20,.5)", "rgba(90,80,50,.3)"], 14000, 3);
+        g.fillStyle = "rgba(10,20,8,.35)"; g.fillRect(0, 0, (D.outsideX + 1) * P, h);
+      }
+      // the river (level 2): dark water with muddy banks
+      (D.water || []).forEach(([c, r]) => {
+        g.fillStyle = "#4a3f2c"; g.fillRect(c * P - 4, r * P, P + 8, P);
+        g.fillStyle = "#16303a"; g.fillRect(c * P, r * P, P, P);
+      });
       // worn dirt paths
       g.lineCap = "round"; g.lineJoin = "round";
       D.paths.forEach(path => {
@@ -480,12 +493,13 @@ var Models = (function () {
   }
 
   // A man on his base, ready for the board
-  function figure(side, pose, kit) {
+  // ringSide: the base's ring colour, if not the side's (a commando in a German uniform keeps his blue ring, v32)
+  function figure(side, pose, kit, ringSide) {
     const g = new THREE.Group();
     const man = soldier(side, pose, kit);
     man.scale.setScalar(FIGURE_SCALE);
     if (pose !== "dead") {
-      g.add(base(side));
+      g.add(base(ringSide || side));
       man.position.y = BASE_TOP;
     }
     g.add(man);
@@ -631,5 +645,76 @@ var Models = (function () {
     return inst;
   }
 
-  return { FIGURE_SCALE, BASE_TOP, std, mesh, textures, groundTexture, soldier, figure, kitOfMan, kitOfGuard, base, barrackHut, crate, pine, post, wire, wireMat, tufts };
+  // =====================================================================
+  // Levels 2 and 3 (Steve, v32)
+  // =====================================================================
+  // A sandbag wall on one square: three courses of fat canvas bags
+  function sandbags() {
+    const g = new THREE.Group();
+    const bag = std(0x8a7a55, 1);
+    const geo = new THREE.SphereGeometry(0.5, 10, 6);
+    [[0, 0.1], [1, 0.27], [2, 0.43]].forEach(([course, y]) => {
+      const n = 3 - (course === 2 ? 1 : 0);
+      for (let i = 0; i < n; i++) {
+        const x = (i - (n - 1) / 2) * 0.3 + (course % 2 ? 0.08 : 0);
+        g.add(mesh(geo, bag, x, y, (rnd() - 0.5) * 0.05, { sx: 0.32, sy: 0.18, sz: 0.5, ry: (rnd() - 0.5) * 0.3 }));
+      }
+    });
+    return g;
+  }
+
+  // A bridge pier: a stone block standing in the river, with a water line
+  function pier() {
+    const g = new THREE.Group();
+    const stone = std(0x7a776c, 0.95);
+    g.add(mesh(new THREE.BoxGeometry(0.9, 0.6, 0.9), stone, 0, 0.3, 0));
+    g.add(mesh(new THREE.BoxGeometry(0.96, 0.08, 0.96), std(0x3d4a40, 1), 0, 0.06, 0));
+    return g;
+  }
+
+  // A rocket launch ramp, `len` squares long along x: a concrete footing, a long steel rail rising to the east,
+  // and a stubby winged rocket at its low end
+  function ramp(len) {
+    const g = new THREE.Group();
+    const concrete = std(0x8a877d, 1), steel = std(0x4a4f52, 0.5, { metalness: 0.5 }), olive = std(0x5a6040, 0.7);
+    g.add(mesh(new THREE.BoxGeometry(len - 0.1, 0.12, 0.7), concrete, 0, 0.06, 0));
+    const rise = 0.9;
+    const angle = Math.atan2(rise, len - 0.4);
+    const rail = new THREE.Group();
+    rail.add(mesh(new THREE.BoxGeometry(len - 0.2, 0.1, 0.34), steel, 0, 0, 0));
+    rail.add(mesh(new THREE.BoxGeometry(len - 0.2, 0.18, 0.04), steel, 0, 0.08, 0.15));
+    rail.add(mesh(new THREE.BoxGeometry(len - 0.2, 0.18, 0.04), steel, 0, 0.08, -0.15));
+    rail.position.set(0, 0.12 + rise / 2, 0);
+    rail.rotation.z = angle;
+    g.add(rail);
+    // legs under the rail, getting taller to the east
+    for (let i = 0; i < len; i++) {
+      const x = -len / 2 + 0.5 + i;
+      const hgt = 0.12 + rise * ((x + len / 2) / len);
+      g.add(mesh(new THREE.BoxGeometry(0.06, hgt, 0.3), steel, x, hgt / 2, 0));
+    }
+    // the rocket at the bottom of the rail
+    const rocket = new THREE.Group();
+    rocket.add(mesh(new THREE.CylinderGeometry(0.09, 0.07, 0.8, 10), olive, 0, 0, 0, { rz: PI / 2 }));
+    rocket.add(mesh(new THREE.BoxGeometry(0.16, 0.02, 0.7), olive, 0.05, 0, 0));
+    rocket.add(mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.4, 8), olive, -0.2, 0.13, 0, { rz: PI / 2 }));
+    rocket.position.set(-len / 2 + 0.7, 0.42, 0);
+    rocket.rotation.z = angle;
+    g.add(rocket);
+    return g;
+  }
+
+  // The patrol boat: a grey hull with a little wheelhouse (the searchlight is the board's)
+  function boat() {
+    const g = new THREE.Group();
+    const hull = std(0x55595c, 0.6), deck = std(0x3d3a33, 0.9), cabin = std(0x6a6e70, 0.7);
+    g.add(mesh(new THREE.BoxGeometry(0.6, 0.18, 1.2), hull, 0, 0.05, 0));
+    g.add(mesh(new THREE.ConeGeometry(0.3, 0.4, 4), hull, 0, 0.05, 0.75, { rx: PI / 2, ry: PI / 4, sx: 1, sz: 0.6 }));
+    g.add(mesh(new THREE.BoxGeometry(0.52, 0.03, 1.1), deck, 0, 0.15, 0));
+    g.add(mesh(new THREE.BoxGeometry(0.4, 0.3, 0.32), cabin, 0, 0.3, -0.3));
+    return g;
+  }
+
+  return { FIGURE_SCALE, BASE_TOP, std, mesh, textures, groundTexture, soldier, figure, kitOfMan, kitOfGuard, base, barrackHut, crate, pine, post, wire, wireMat, tufts,
+    sandbags, pier, ramp, boat };
 })();

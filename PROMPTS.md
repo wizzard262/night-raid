@@ -303,3 +303,14 @@ Each of Steve's prompts about the game, in short, and what was done.
 - **Load** goes back to it, as often as you like; it's also on the end screen ("Load save (round 12, 04:08)") so a failed raid can go back
 - Assumed: the dice are fresh on each load, so trying the same move again can go differently; you can't save in the guards' turn or once the raid is over
 - Tests: 85 rule tests (5 new), 9 pointer and 7 kit tests pass; checked in a visible browser: saved in round 1, played to round 3, loaded back to round 1 with Kerr where he was; still there after reloading the page; on the end screen; screenshots 32
+
+## 36. Two more levels, a level picker, weather, doors and disguise (v32)
+
+- Steve: build 2 more levels, different and varied from the first; allow selecting the 3 levels; give me options for the next 2 levels and features
+- Options given; Steve picked: level 2 **the bridge at dusk**, level 3 **the rocket site in a forest**, features **weather per level**, **doors and rooms** and **disguise**, and **all levels open from the start**
+- **Level 2, the bridge (Operation Kingfisher):** blow the road bridge by charging the piers at both ends; the river splits the map (swim it: silent, slow, no fighting; the sapper can charge a pier from the water); a patrol boat's searchlight turns as it chugs along the river; a guardhouse with rooms; river mist and the last of the dusk light; the convoy crosses at round 18
+- **Level 3, the rocket site (Operation Woodcock):** wreck three launch ramps and take the firing tables from the control bunker; dense trees block sight; two dog teams; heavy rain halves every sound; dawn at round 24
+- **Weather**, **doors** (walk through, block sight, creak) and **disguise** (a dead guard's uniform: walking, seen only within 2 squares) work on every level
+- **Picking a level:** cards on the start screen; the end screen has Next level and Choose a level; saves remember their level
+- Assumed: level 1 stays exactly as it was; the swimming, door, disguise and weather numbers are first guesses; the bridge's patrol boat keeps to the south stretch of the river
+- Tests: 85 rule tests, 32 new level tests (200 random games on each level), 9 pointer and 7 kit tests pass; checked each level in a visible browser, a save on level 2 loading from level 3, swimming and the disguise; screenshots 33 (33-L1-…, 33-L2-…, 33-L3-…)

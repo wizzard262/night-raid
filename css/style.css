@@ -231,3 +231,13 @@ h1 { font-family: var(--f-type); font-weight: 400; font-size: 1.9rem; letter-spa
   .panel { overflow: visible; }
   .cols { grid-template-columns: 1fr; }
 }
+
+/* The level picker on the start screen (Steve, v32): three cards, the one being played lit */
+.levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 6px 0 10px; }
+.levels button { all: unset; cursor: pointer; border: 1px solid var(--line); border-radius: 4px; padding: 8px 10px; background: #1a201c; display: grid; gap: 2px; }
+.levels button:hover { border-color: var(--muted); }
+.levels button:focus-visible { outline: 2px solid var(--noise); outline-offset: 1px; }
+.levels button.on { border-color: var(--tommy); background: #20301f; }
+.levels b { font-family: var(--f-head); text-transform: uppercase; letter-spacing: .05em; font-size: .95rem; }
+.levels button.on b { color: var(--tommy); }
+.levels span { font-size: .75rem; color: var(--muted); }

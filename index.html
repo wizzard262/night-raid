@@ -7,7 +7,7 @@
 <meta name="description" content="A stealth game: four commandos slip into a German radar post at night.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Special+Elite&family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="css/style.css?v=31">
+<link rel="stylesheet" href="css/style.css?v=32">
 </head>
 <body>
 <div class="app">
@@ -17,7 +17,7 @@
     <header>
       <div class="title">
         <h1>Night Raid</h1>
-        <div class="op">Operation Nightjar · Normandy · 02:40</div>
+        <div class="op" id="topOp">Operation Nightjar · Normandy · 02:40</div>
       </div>
       <div class="bar">
         <span class="pill" id="round">Round 1</span>
@@ -67,14 +67,20 @@
 <div class="overlay" id="startScreen">
   <div class="sheet">
     <h1>Night Raid</h1>
-    <p class="op">Operation Nightjar · coastal radar post, Normandy · 02:40</p>
-    <p class="brief">Four commandos are lying in the woods by the wire. The sapper has already cut a gap. Take the radar papers from the HQ safe, set a charge on the dish and get everyone back out through the gap. Do it without the alarm if you can.</p>
+    <!-- the three levels (Steve, v32): all open, pick one; its briefing shows below -->
+    <div class="levels" id="levels"></div>
+    <p class="op" id="levelOp">Operation Nightjar · coastal radar post, Normandy · 02:40</p>
+    <p class="brief" id="levelBrief">Four commandos are lying in the woods by the wire. The sapper has already cut a gap. Take the radar papers from the HQ safe, set a charge on the dish and get everyone back out through the gap. Do it without the alarm if you can.</p>
     <div class="cols">
       <ul>
         <li><b>Your turn:</b> click a man and his orders pop up beside him: pick a pace, then click a green square to go, or knife, shoot, take the papers, set the charge. Each man can move once and do one thing. Then press <b>End turn</b> and every guard moves.</li>
         <li><b>Moving:</b> pick a man and the squares he can reach light up: <b>green</b> crawl (up to 2, silent, seen only 2 squares away), <b>yellow</b> sneak (up to 4, heard 1 square away), <b>orange</b> run (up to 8, heard 3 away, seen further off). Hover a square for who would see or hear him, click to go.</li>
         <li><b>Hover</b> over a square before you click: it tells you who would see or hear you.</li>
-        <li><b>Dawn</b> comes after 20 rounds (05:12). Over the last 5 the sky lightens and the guards see further each round. Be out by then.</li>
+        <li><b>Time:</b> each raid has a deadline, shown top left: dawn (over the last 5 rounds the sky lightens and the guards see further), or on the bridge the convoy. Be out by then.</li>
+        <li><b>Weather:</b> river mist on the bridge shortens how far the guards see (but dusk light lingers for 3 rounds); heavy rain at the rocket site halves how far every sound carries.</li>
+        <li><b>The river</b> (the bridge): wade in at any pace, then swim: a silent crawl, seen like a man lying flat. A swimmer can't fight, but the sapper can set a charge on a pier from the water. Guards never go in.</li>
+        <li><b>Doors:</b> walk through them; nobody sees through a door, and it creaks (heard 1 square away) when one of your men opens it.</li>
+        <li><b>Disguise:</b> beside a dead guard, spend an action to put on his uniform. Walking, he passes for one of them further than 2 squares off. Running, crawling, dragging or swimming, he's seen as usual, and attacking, dragging, setting a charge or taking the papers ends the disguise. Dogs still smell him.</li>
       </ul>
       <ul>
         <li><b>Grey cones</b> show what each guard sees. Close up (3 squares) he can see anyone, but a man lying flat only 2 squares away; further off only runners, or men in the light (the lamp and the searchlight). A guard who could see you as you move rolls once to spot you: 83% close up, 50% further off.</li>
@@ -96,18 +102,21 @@
     <p id="endWhy"></p>
     <div class="stats" id="endStats"></div>
     <button class="go" type="button" id="again"><b>Play again</b></button>
+    <button class="go alt" type="button" id="nextLevel" hidden><b>Next level</b></button>
     <button class="go alt" type="button" id="loadEnd" hidden><b>Load save</b></button>
+    <button class="go alt" type="button" id="pickLevel"><b>Choose a level</b></button>
   </div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="js/data.js?v=31"></script>
-<script src="js/rules.js?v=31"></script>
-<script src="js/sound-files.js?v=31"></script>
-<script src="js/sound.js?v=31"></script>
-<script src="js/models.js?v=31"></script>
-<script src="js/board3d.js?v=31"></script>
-<script src="js/pointer.js?v=31"></script>
-<script src="js/main.js?v=31"></script>
+<script src="js/data.js?v=32"></script>
+<script src="js/levels.js?v=32"></script>
+<script src="js/rules.js?v=32"></script>
+<script src="js/sound-files.js?v=32"></script>
+<script src="js/sound.js?v=32"></script>
+<script src="js/models.js?v=32"></script>
+<script src="js/board3d.js?v=32"></script>
+<script src="js/pointer.js?v=32"></script>
+<script src="js/main.js?v=32"></script>
 </body>
 </html>

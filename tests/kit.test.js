@@ -8,7 +8,7 @@ const vm = require("vm");
 // models.js and data.js are classic page scripts: run them in a sandbox (no three.js needed for the kits)
 const sandbox = {};
 vm.createContext(sandbox);
-["data.js", "models.js"].forEach(file => {
+["data.js", "levels.js", "models.js"].forEach(file => {
   const code = fs.readFileSync(path.join(__dirname, "..", "js", file), "utf8");
   vm.runInContext(code, sandbox);
 });

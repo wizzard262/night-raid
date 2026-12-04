@@ -238,7 +238,7 @@ test("the preview says who would hear and see you", () => {
 test("the job is done with the papers, the charge set and everyone out", () => {
   const st = game();
   clearSquad(st, ["W"]);
-  st.charge = true;
+  st.charges.dish = true;
   st.papers = { where: "carried", carrier: "W", c: null, r: null };
   place(st, "W", 2, 10, "crawl");
   Rules.moveCommando(st, "W", 1, 10);
@@ -348,7 +348,7 @@ test("a man on overwatch shoots the first guard who walks into his view", () => 
   clearSquad(st, ["D"]);
   // only Sentry 2, walking south past the radar hut; Drummond waits east of it
   st.guards.forEach(g => { if (g.id !== "2") g.state = "dead"; });
-  st.dog.alive = false;
+  st.dogs.forEach(dg => { dg.alive = false; });
   place(st, "D", 20, 13, "crawl");
   const g2 = T.guard(st, "2");
   for (let turn = 0; turn < 3 && g2.state !== "dead"; turn++) {
@@ -837,7 +837,7 @@ test("dragging: at the end of the move he lets go, and can take hold again next 
   assert.strictEqual(a.dragLater, "b9", "the menu says next turn");
   // next turn he can
   st.guards.forEach(g => { g.state = "dead"; });
-  st.dog.alive = false;
+  st.dogs.forEach(dg => { dg.alive = false; });
   Rules.endTurn(st);
   assert.strictEqual(Rules.actions(st, "K").drag, "b9");
 });
@@ -937,7 +937,8 @@ test("walking straight: he goes round a guard in the way", () => {
 // ---- Setting the charge (v27: the red frame round the dish shows where) ----
 test("the charge: the sapper sets it from any square next to the dish, not from 2 away", () => {
   const D = Rules.D;
-  const cols = D.dish.map(([c]) => c), rows = D.dish.map(([, r]) => r);
+  const dish = D.targets[0].cells;
+  const cols = dish.map(([c]) => c), rows = dish.map(([, r]) => r);
   const c0 = Math.min(...cols), c1 = Math.max(...cols), r0 = Math.min(...rows), r1 = Math.max(...rows);
   const tryFrom = (c, r) => {
     const st = game();
@@ -954,7 +955,7 @@ test("the charge: the sapper sets it from any square next to the dish, not from 
 test("the charge: only the sapper carries it", () => {
   const st = game();
   clearSquad(st, ["W"]);
-  place(st, "W", Rules.D.dish[0][0] - 1, Rules.D.dish[0][1], "crawl");
+  place(st, "W", Rules.D.targets[0].cells[0][0] - 1, Rules.D.targets[0].cells[0][1], "crawl");
   assert.ok(!Rules.actions(st, "W").charge);
 });
 

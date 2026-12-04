@@ -1,7 +1,7 @@
 // Night Raid: start-up, the bottom bar, the menu on a man, clicks, keys and the turn flow.
 // Layout (Steve, 2026-11-30, v20): everything but the board is in a column down the left; the board fills the rest,
 // and every order is on a menu in the top left corner, with a thin pointer to the man you click.
-const VERSION = 31;
+const VERSION = 32;
 
 var Game = (function () {
   const D = DATA;
@@ -66,21 +66,50 @@ var Game = (function () {
   // Saving (Steve, v31): one save at a time, kept in the browser; saving again replaces it
   // =====================================================================
   const SAVE_KEY = "nightRaid.save";
+  const LOAD_ON_START = "nightRaid.loadOnStart"; // set while the page opens a save's level, so the save loads then
+
+  // =====================================================================
+  // The levels (Steve, v32): all three open; picking another one opens the page on it
+  // =====================================================================
+  function openLevel(n) {
+    location.search = "?level=" + n;
+  }
+
+  // The level cards on the start screen, and the picked level's briefing under them
+  function renderLevels() {
+    const here = Levels.get(D.level);
+    $("levels").innerHTML = Levels.list.map(l => `<button type="button" class="${l.id === here.id ? "on" : ""}" data-level="${l.id}">
+      <b>${l.id}. ${l.name}</b><span>${l.title}</span><span>${l.place}</span><span>${l.weather.name}</span></button>`).join("");
+    [...$("levels").querySelectorAll("button")].forEach(b => b.addEventListener("click", () => {
+      const n = Number(b.dataset.level);
+      // the level being played: nothing to change
+      if (n === D.level) return;
+      // a raid under way is lost (unless it was saved): ask first
+      const underWay = st && !st.over && st.round > 1;
+      if (underWay && !window.confirm("Leave this raid for level " + n + "? Anything since your last save is lost.")) return;
+      openLevel(n);
+    }));
+    $("levelOp").textContent = here.title + " · " + here.place;
+    // the top of the left column: short, without the weather (it's on the level card)
+    $("topOp").textContent = here.title + " · " + here.place.split(", ")[0];
+    $("levelBrief").textContent = here.brief;
+  }
 
   // The saved game's text, or null if there's none (or the browser won't keep one)
   function readSave() {
     try { return localStorage.getItem(SAVE_KEY); } catch (err) { return null; }
   }
 
-  // The round and clock of the save, as "round 12, 04:08", or "" if there's no save this game can load
+  // Which level and round the save is, as "the bridge, round 12", or "" if there's no save this game can load
   function saveLabel() {
     // what's kept, if anything
     const text = readSave();
     if (!text) return "";
     // a save from another version of the game can't be loaded
-    const saved = Rules.loadGame(text, 1);
-    if (!saved) return "";
-    return "round " + saved.round + ", " + Rules.clock(saved.round);
+    const info = Rules.saveInfo(text);
+    if (!info) return "";
+    const level = Levels.get(info.level);
+    return level.name.toLowerCase() + ", round " + info.round;
   }
 
   // Can we save or load right now? Not while a turn or an order is still playing out
@@ -104,8 +133,16 @@ var Game = (function () {
   function loadGame() {
     // not part-way through a turn, unless the raid is over (the end screen's button)
     if (st && !st.over && busy) return;
+    const text = readSave() || "";
+    // a save of another level: open that level, which then loads the save as it starts (v32)
+    const level = Rules.savedLevel(text);
+    if (level && level !== D.level) {
+      try { sessionStorage.setItem(LOAD_ON_START, "1"); } catch (err) { /* no session storage: just open the level */ }
+      openLevel(level);
+      return;
+    }
     // the save, with fresh dice
-    const loaded = Rules.loadGame(readSave() || "");
+    const loaded = Rules.loadGame(text);
     if (!loaded) { banner("There's no save to load", true); return; }
     // play on from there
     startFrom(loaded, "Loaded: round " + loaded.round + ", your move");
@@ -118,6 +155,8 @@ var Game = (function () {
     $("save").disabled = !(quiet() && Rules.canSave(st));
     // load: only if there's a save
     $("load").disabled = !label || (busy && !st.over);
+    // the end screen: the next level after a win
+    $("nextLevel").hidden = !(st.over && st.over.win && D.level < Levels.list.length);
     $("load").title = label ? "Back to the save: " + label : "Nothing saved yet";
     $("loadEnd").hidden = !label;
     $("loadEnd").querySelector("b").textContent = label ? "Load save (" + label + ")" : "Load save";
@@ -211,8 +250,8 @@ var Game = (function () {
     if (!cell || !st) return null;
     const m = st.squad.find(x => x.alive && x.c === cell.c && x.r === cell.r);
     if (m) return { kind: "man", id: m.id };
-    const onTower = D.tower.some(([c, r]) => c === cell.c && r === cell.r);
-    const g = st.guards.find(x => x.state !== "dead" && (x.tower ? onTower : (x.c === cell.c && x.r === cell.r)));
+    const onTower = !!D.tower && D.tower.some(([c, r]) => c === cell.c && r === cell.r);
+    const g = st.guards.find(x => x.state !== "dead" && (x.tower && !x.boat ? onTower : (x.c === cell.c && x.r === cell.r)));
     if (g) return { kind: "guard", id: g.id };
     return null;
   }
@@ -245,7 +284,8 @@ var Game = (function () {
   // A commando's card: his picture, role and weapon with its odds, and what he's doing now
   function manCard(m) {
     if (!m || !m.alive) return "";
-    const pose = m.dragging ? "prone" : ({ crawl: "prone", sneak: "crouch", run: "run" }[m.pace] || "crouch");
+    const wet = Rules.swimming(m);
+    const pose = m.dragging || wet ? "prone" : ({ crawl: "prone", sneak: "crouch", run: "run" }[m.pace] || "crouch");
     const rows = [];
     // his weapon and its odds
     if (m.weapon) {
@@ -256,20 +296,23 @@ var Game = (function () {
     const front = Rules.knifeChance(m, false);
     rows.push(`<b>Knife${m.knife ? " +" + m.knife : ""}</b>: ${behind}% from behind (silent), ${front}% from the front`);
     if (m.binoculars) rows.push("<b>Binoculars</b>: sees where the guards will go next");
-    if (m.charge && !st.charge) rows.push("<b>Carries the charge</b> for the radar dish");
+    // the charges still to set
+    const left = D.targets.filter(t => !st.charges[t.id]).map(t => t.name);
+    if (m.charge && left.length) rows.push(`<b>Carries the charge${left.length > 1 ? "s" : ""}</b> for ${left.join(", ")}`);
+    if (m.disguised) rows.push(`<b>In a German uniform</b>: walking, guards further than ${D.DISGUISE_CLOSE} squares off take him for one of theirs`);
     // what he's doing
     const now = [];
     const carrier = st.papers.where === "carried" && st.papers.carrier === m.id;
     now.push(!m.moved && !m.acted ? "Ready" : (m.moved && m.acted ? "Done this turn" : (m.moved ? "Has moved" : "Has acted")));
-    now.push({ prone: "lying flat", crouch: "crouching", run: "on his feet" }[pose]);
+    now.push(wet ? "swimming" : { prone: "lying flat", crouch: "crouching", run: "on his feet" }[pose]);
     if (m.frozen) now.push("frozen still");
     if (m.overwatch) now.push("on overwatch");
     if (m.dragging) now.push("dragging a body");
     if (carrier) now.push("carrying the papers");
-    if (Rules.isOutside(m.c, m.r)) now.push("outside the wire");
+    if (Rules.isOutside(m.c, m.r)) now.push(D.outName);
     // his name greys out once he has moved and acted
     const name = Rules.isDone(m) ? `${m.name}<span class="idone"> · done</span>` : m.name;
-    return cardHtml(Board.portrait("uk", pose, Models.kitOfMan(m)), name, m.role, `<span class="istate calm">${now[0]}</span> · ${now.slice(1).join(", ")}`, rows, Rules.isDone(m));
+    return cardHtml(Board.portrait(m.disguised ? "de" : "uk", pose, Models.kitOfMan(m), "uk"), name, m.role, `<span class="istate calm">${now[0]}</span> · ${now.slice(1).join(", ")}`, rows, Rules.isDone(m));
   }
 
   // A guard's card: his picture, his rifle, how worried he is and what that means, and how far he sees
@@ -277,7 +320,7 @@ var Game = (function () {
     if (!g || g.state === "dead") return "";
     const state = st.alarm && g.state !== "dead" ? "hunting" : g.state;
     const what = {
-      calm: g.tower ? "Watching the yard with the searchlight" : (g.turns ? "Standing watch, turning to look about" : "On his rounds"),
+      calm: g.boat ? "Chugging along the river, the searchlight turning" : (g.tower ? "Watching the yard with the searchlight" : (g.turns ? "Standing watch, turning to look about" : "On his rounds")),
       suspicious: `Heard or saw something; going to look (gives up after ${g.look || D.LOOK_TURNS} more turn${(g.look || D.LOOK_TURNS) === 1 ? "" : "s"})`,
       alerted: "Has seen someone: he'll fire his rifle in his turn",
       hunting: "The alarm is up: he shoots anyone he sees"
@@ -286,11 +329,12 @@ var Game = (function () {
     rows.push(`<b>Kar98k rifle</b>: once the alarm is up, shoots anyone he sees: ${Rules.rifleChance(1)}% to kill at 1 square, ${Rules.rifleChance(D.ENEMY_RANGE)}% at ${D.ENEMY_RANGE}`);
     if (g.dog) rows.push("<b>His dog</b> smells anyone 2 squares away, any direction");
     if (g.tower) rows.push("<b>Searchlight</b>: anyone in its beam is lit");
-    rows.push(`<b>Sees</b> anyone within ${D.CLOSE + Rules.dawnLight(st)} squares, runners or lit men within ${D.MID}, ahead of him only; faces ${compass(g.face)}`);
+    const ranges = Rules.sightRanges(st);
+    rows.push(`<b>Sees</b> anyone within ${ranges.close} squares (lying flat ${ranges.crawl}), runners or lit men within ${ranges.mid}, ahead of him only; faces ${compass(g.face)}`);
     rows.push(`<b>Spots</b> a man moving in view: ${Rules.chance(D.SEEN_CLOSE)}% close up, ${Rules.chance(D.SEEN_FAR)}% further off`);
     const title = { calm: "Calm", suspicious: "Suspicious", alerted: "Alerted", hunting: "Hunting" }[state];
     const kit = Models.kitOfGuard(g, st.guards.indexOf(g));
-    return cardHtml(Board.portrait("de", state === "alerted" || state === "hunting" ? "aim" : "guard", kit), g.name, g.tower ? "Up the watchtower" : (g.dog ? "Dog handler" : "Sentry"),
+    return cardHtml(Board.portrait("de", state === "alerted" || state === "hunting" ? "aim" : "guard", kit), g.name, g.boat ? "On the patrol boat" : (g.tower ? "Up the watchtower" : (g.dog ? "Dog handler" : "Sentry")),
       `<span class="istate ${state}">${title}</span> · ${what}`, rows);
   }
 
@@ -400,6 +444,8 @@ var Game = (function () {
       case "lampout": Board.flash(rolled(e, "lamp out"), e.c, e.r, "#8fc76f"); Sound.play("glass"); break;
       case "overwatch": Board.flash("Overwatch", e.c, e.r, "#e9b13c"); Sound.play("watch"); break;
       case "freeze": Board.flash("Frozen", e.c, e.r, "#84c0e2"); break;
+      case "door": Board.flash("Creak", e.c, e.r, "#e9b13c"); Sound.play("door"); break;
+      case "uniform": Board.flash("In disguise", e.c, e.r, "#8fc76f"); Sound.play("papers"); break;
       case "binoculars": Board.flash("Watching the camp", e.c, e.r, "#84c0e2"); break;
       case "unseen": Board.flash("Guard " + rolled(e, "unseen"), e.c, e.r, "#8fc76f"); break;
       case "spotted": Board.flash("Guard " + rolled(e, "spotted"), e.c, e.r, "#e15c44"); break;
@@ -426,7 +472,8 @@ var Game = (function () {
     // round and turn
     $("round").textContent = "Round " + st.round + " · " + Rules.clock(st.round);
     const left = D.DAWN_ROUND - st.round + 1;
-    $("dawn").textContent = left > 1 ? "Dawn in " + left + " rounds" : "Last round before dawn";
+    const until = D.deadline.name;
+    $("dawn").textContent = left > 1 ? until + " in " + left + " rounds" : "Last round before " + until.toLowerCase();
     $("dawn").className = "pill" + (Rules.dawnLight(st) > 0 ? " warnp" : "");
     $("phase").textContent = busy ? "Guards move" : "Commandos move";
     $("phase").className = busy ? "pill guards" : "pill now";
@@ -439,11 +486,14 @@ var Game = (function () {
     const carrier = st.papers.where === "carried" ? man(st.papers.carrier) : null;
     const alive = st.squad.filter(m => m.alive);
     const allOut = alive.length && alive.every(m => Rules.isOutside(m.c, m.r));
-    const job = [
-      [st.papers.where === "carried", st.papers.where === "ground" ? "Papers: lying where a man fell" : "Papers from the HQ safe"],
-      [st.charge, "Charge on the dish (sapper)"],
-      [!!(carrier && allOut), "Everyone out through the wire"]
-    ];
+    // each level's job: the papers (if it has them), a charge on each target, everyone out
+    const job = [];
+    if (st.papers.where !== "none") {
+      const papers = D.papersName.charAt(0).toUpperCase() + D.papersName.slice(1);
+      job.push([st.papers.where === "carried", st.papers.where === "ground" ? papers + ": lying where a man fell" : papers]);
+    }
+    D.targets.forEach(t => job.push([!!st.charges[t.id], "Charge on " + t.name + " (sapper)"]));
+    job.push([!!(allOut && Rules.allCharged(st) && (st.papers.where === "none" || carrier)), D.jobOut]);
     $("job").innerHTML = job.map(([done, text]) => `<li class="${done ? "done" : ""}"><span>${done ? "✓" : "○"}</span>${text}</li>`).join("");
 
     // the squad: one chip a man; clicking one picks him and opens his menu
@@ -542,7 +592,11 @@ var Game = (function () {
       if (a.overwatch) acts.push(["overwatch", "👁️ Overwatch", `shoots the first guard who steps into view: ${weaponOdds(w)}; a miss alerts him`]);
       if (a.stone) acts.push(["stone", "🪨 Throw a stone", "lures guards to where it lands"]);
       if (a.papers) acts.push(["papers", "📄 Take the papers", heardText(m, D.PAPERS_NOISE, "the safe door")]);
-      if (a.charge) acts.push(["charge", "💣 Set the charge", "goes off when you're clear"]);
+      if (a.charge) {
+        const target = D.targets.find(t => t.id === a.chargeTarget);
+        acts.push(["charge", "💣 Set the charge", "on " + target.name + "; it all goes off when you're clear"]);
+      }
+      if (a.uniform) acts.push(["uniform", "🪖 Put on his uniform", `walking, guards further than ${D.DISGUISE_CLOSE} squares off take him for one of theirs`]);
       // after moving, dragging is his action and gives him a second move, crawling (Steve, v22)
       if (a.drag) acts.push(["drag", "Drag the body", a.dragForAction ? "instead of acting: crawl again, pulling it" : "crawl only"]);
       // beside a body but he has moved and acted: next turn
@@ -552,7 +606,8 @@ var Game = (function () {
       if (!acts.length && m.moved) parts.push('<div class="mnote">' + (m.acted ? "Nothing more this turn" : "Nothing to do here") + "</div>");
       if (!a.can && !m.acted) { /* nothing */ }
       if (m.acted && !m.moved) parts.push('<div class="mnote">He has acted; he can still move</div>');
-      if (!a.knife.length && !a.shoot.length && a.can) {
+      if (a.can && Rules.swimming(m)) parts.push('<div class="mnote">In the river he can only swim (a crawl). No fighting in the water.</div>');
+      else if (!a.knife.length && !a.shoot.length && a.can) {
         parts.push(`<div class="mnote">${w ? "Nobody in range of his " + w.name : "Nobody beside him to knife"}</div>`);
       }
     }
@@ -744,8 +799,8 @@ var Game = (function () {
         add(s.c, s.r, TOWER_CHEST - 0.9, TOWER_CHEST + 1.2);
       } else add(g.c, g.r, 0, 1.9);
     });
-    // the dog
-    if (st.dog.alive) add(st.dog.c, st.dog.r, 0, 0.6);
+    // the dogs
+    st.dogs.filter(dg => dg.alive).forEach(dg => add(dg.c, dg.r, 0, 0.6));
     return boxes;
   }
 
@@ -829,7 +884,9 @@ var Game = (function () {
         if (p.smelled) bits.push('<span class="bad">100%: the dog will smell you.</span>');
         if (p.heard.length) bits.push(`<span class="warn">100% heard by ${p.heard.join(", ")}: he'll turn round to look, and may spot you (83% close up).</span>`);
         if (p.lit) bits.push('<span class="warn">That square is lit.</span>');
-        if (p.outside) bits.push("Outside the wire.");
+        if (p.door) bits.push('<span class="warn">Through a door: it creaks.</span>');
+        if (p.swim) bits.push("Into the river: from there he can only swim.");
+        if (p.outside) bits.push(D.outName.charAt(0).toUpperCase() + D.outName.slice(1) + ".");
         if (!p.seen.length && !p.heard.length && !p.smelled) bits.push('<span class="good">Nobody should notice.</span>');
         tip(bits.join(" "), opts.danger ? "bad" : (p.heard.length ? "warn" : ""));
       } else {
@@ -844,10 +901,11 @@ var Game = (function () {
 
   // Where a target stands on the board
   function targetSpot(id) {
-    if (id === "dog") return { c: st.dog.c, r: st.dog.r };
+    const dg = st.dogs.find(d => d.id === id);
+    if (dg) return { c: dg.c, r: dg.r };
     if (id === "lamp") return { c: Math.floor(D.lamp.x), r: Math.floor(D.lamp.y) };
     const g = st.guards.find(x => x.id === id);
-    if (g.tower) return { c: D.searchlight.x - 0.5, r: D.searchlight.y - 0.5, tower: true };
+    if (g.tower && !g.boat) return { c: D.searchlight.x - 0.5, r: D.searchlight.y - 0.5, tower: true };
     return { c: g.c, r: g.r };
   }
 
@@ -892,6 +950,7 @@ var Game = (function () {
     if (id === "charge") Rules.setCharge(st, selected);
     if (id === "drag") Rules.drag(st, selected);
     if (id === "drop") Rules.drop(st, selected);
+    if (id === "uniform") Rules.putOnUniform(st, selected);
     afterChange();
     // straight after an action his menu closes unless he can still move
     const m = man(selected);
@@ -1085,7 +1144,8 @@ var Game = (function () {
     $("start").addEventListener("click", () => {
       Sound.init();
       $("startScreen").hidden = true;
-      if (!st) newGame();
+      // a raid that's over starts again
+      if (!st || st.over) newGame();
       Board.resize();
     });
     $("help").addEventListener("click", () => {
@@ -1097,13 +1157,27 @@ var Game = (function () {
     $("save").addEventListener("click", saveGame);
     $("load").addEventListener("click", loadGame);
     $("loadEnd").addEventListener("click", loadGame);
+    $("nextLevel").addEventListener("click", () => openLevel(D.level + 1));
+    $("pickLevel").addEventListener("click", () => {
+      $("endScreen").hidden = true;
+      $("start").querySelector("b").textContent = "Play this level again";
+      $("startScreen").hidden = false;
+    });
     $("sound").addEventListener("click", () => {
       Sound.init();
       Sound.setMuted(!Sound.isMuted());
       $("sound").querySelector("b").textContent = Sound.isMuted() ? "Sound off" : "Sound on";
     });
-    // show a game behind the briefing
+    // the levels to pick from, and a game behind the briefing
+    renderLevels();
     newGame();
+    // opened to load a save of this level: load it and go straight in
+    let loadNow = false;
+    try { loadNow = sessionStorage.getItem(LOAD_ON_START) === "1"; sessionStorage.removeItem(LOAD_ON_START); } catch (err) { loadNow = false; }
+    if (loadNow) {
+      $("startScreen").hidden = true;
+      loadGame();
+    }
     setInterval(pumpEvents, 100);
   }
 

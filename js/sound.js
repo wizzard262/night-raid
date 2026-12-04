@@ -183,7 +183,9 @@ var Sound = (function () {
     stone: () => { [0, 0.25, 0.4].forEach((w, i) => { noiseBurst(0.07, 2400 - i * 300, 5, 0.7 - i * 0.2, "bandpass", w); tone(1100 - i * 150, 700, 0.06, 0.12 - i * 0.03, "triangle", w); }); },
     glass: () => { for (let i = 0; i < 6; i++) tone(2400 + Math.random() * 2400, 1800, 0.12, 0.08, "triangle", i * 0.03); noiseBurst(0.25, 5000, 1, 0.2, "highpass"); },
     // overwatch: he works his bolt and settles in
-    watch: () => bolt(0)
+    watch: () => bolt(0),
+    // a door creaking open (v32): a slow, wavering squeak and a soft knock
+    door: () => { tone(420, 640, 0.35, 0.08, "sawtooth"); tone(380, 300, 0.25, 0.05, "sawtooth", 0.3); noiseBurst(0.08, 300, 1, 0.3, "lowpass", 0.55); }
   };
 
   // The siren: a low wail climbing, holding and falling, twice over

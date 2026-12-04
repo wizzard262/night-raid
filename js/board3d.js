@@ -65,9 +65,9 @@ var Board = (function () {
     return m;
   }
 
-  // The squares next to the radar dish (where the sapper can set the charge): one square all round it
-  function dishSurround() {
-    const cols = D.dish.map(([c]) => c), rows = D.dish.map(([, r]) => r);
+  // The squares next to a target (where the sapper can set its charge): one square all round it
+  function targetSurround(t) {
+    const cols = t.cells.map(([c]) => c), rows = t.cells.map(([, r]) => r);
     return { c0: Math.min(...cols) - 1, c1: Math.max(...cols) + 1, r0: Math.min(...rows) - 1, r1: Math.max(...rows) + 1 };
   }
 
@@ -172,11 +172,11 @@ var Board = (function () {
   // =====================================================================
   // Change a man's model when his pose changes (painted miniatures on flocked bases, js/models.js);
   // kit is the weapon in his hands and which pose for it (Models.kitOfMan, Models.kitOfGuard)
-  function setModel(e, side, pose, manId, kit) {
-    const look = pose + ":" + (kit ? kit.weapon + kit.variant : "");
+  function setModel(e, side, pose, manId, kit, ringSide) {
+    const look = side + ":" + pose + ":" + (kit ? kit.weapon + kit.variant : "");
     if (e.pose === look) return;
     if (e.model) e.fig.remove(e.model);
-    e.model = Models.figure(side, pose, kit);
+    e.model = Models.figure(side, pose, kit, ringSide);
     if (manId) e.model.traverse(o => { o.userData.manId = manId; });
     e.fig.add(e.model);
     e.pose = look;
@@ -242,9 +242,14 @@ var Board = (function () {
     for (let r = 0; r <= ROWS; r++) pts.push(new THREE.Vector3(-COLS / 2, 0.01, r - ROWS / 2), new THREE.Vector3(COLS / 2, 0.01, r - ROWS / 2));
     scene.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.05 })));
 
-    buildWire();
+    // level 1's fence all round, or a level's wire square by square
+    if (D.fence) buildWire();
+    if (D.wire.length) buildWireCells();
     buildWoods();
     buildHuts();
+    // levels 2 and 3 (Steve, v32): the river and the bridge, rooms with doors, sandbags, the targets
+    buildRiver();
+    buildRooms();
 
     // crates
     D.crates.forEach(([c, r]) => {
@@ -253,30 +258,91 @@ var Board = (function () {
       k.position.z = wz(r);
       scene.add(k);
     });
+    // sandbags
+    D.sandbags.forEach(([c, r]) => {
+      const bags = Models.sandbags();
+      bags.position.set(wx(c), 0, wz(r));
+      scene.add(bags);
+    });
 
-    // radar dish on a stand
-    const dx = 20 - COLS / 2, dz = 11 - ROWS / 2;
-    box(0.2, 1.2, 0.2, std(0x555b56), dx, 0.6, dz);
-    const dish = new THREE.Mesh(new THREE.SphereGeometry(1.0, 24, 12, 0, Math.PI * 2, 0, Math.PI / 3.2), std(0x9aa09a, { side: THREE.DoubleSide, metalness: 0.3, roughness: 0.6 }));
-    dish.position.set(dx, 0.75, dz + 0.35);
-    dish.rotation.x = -Math.PI / 1.6;
-    dish.castShadow = true;
-    scene.add(dish);
+    // the targets for the charges: the radar dish, the bridge piers, the rocket ramps
+    D.targets.forEach(buildTarget);
 
-    // tower: legs, platform, rails, the searchlight
-    const legMat = std(0x4b4237);
-    [[19.2, 6.2], [20.8, 6.2], [19.2, 7.8], [20.8, 7.8]].forEach(([gx, gy]) => box(0.1, 2.7, 0.1, legMat, gx - COLS / 2, 1.35, gy - ROWS / 2));
-    box(1.8, 0.1, 1.8, legMat, 20 - COLS / 2, 2.7, 7 - ROWS / 2);
-    box(1.8, 0.4, 0.05, legMat, 20 - COLS / 2, 2.95, 6.1 - ROWS / 2);
-    box(1.8, 0.4, 0.05, legMat, 20 - COLS / 2, 2.95, 7.9 - ROWS / 2);
-    spot = new THREE.SpotLight(COL.lamp, 3, 16, 0.13, 0.45, 1.2);
-    spot.position.set(D.searchlight.x - COLS / 2, 3.1, D.searchlight.y - ROWS / 2);
-    scene.add(spot, spot.target);
-    const lampHead = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.12, 0.3, 12), std(0x777b77, { emissive: COL.lamp, emissiveIntensity: 0.6 }));
-    lampHead.position.copy(spot.position);
-    scene.add(lampHead);
+    // tower: legs, platform, rails, the searchlight (level 1)
+    if (D.tower) buildTower();
+    // the searchlight's light itself: on the tower, or on the patrol boat (it follows the boat)
+    if (D.searchlight) {
+      spot = new THREE.SpotLight(COL.lamp, 3, 16, 0.13, 0.45, 1.2);
+      const sx = D.searchlight.boat ? 0 : D.searchlight.x - COLS / 2, sz = D.searchlight.boat ? 0 : D.searchlight.y - ROWS / 2;
+      spot.position.set(sx, D.searchlight.boat ? 0.9 : 3.1, sz);
+      scene.add(spot, spot.target);
+      if (!D.searchlight.boat) {
+        const lampHead = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.12, 0.3, 12), std(0x777b77, { emissive: COL.lamp, emissiveIntensity: 0.6 }));
+        lampHead.position.copy(spot.position);
+        scene.add(lampHead);
+      }
+    }
 
     // lamp post and its pool of light
+    if (D.lamp) buildLamp();
+
+    // the alarm bell
+    if (D.bell) {
+      const [bc, br] = D.bell;
+      box(0.07, 1.3, 0.07, std(0x4b4b45), wx(bc), 0.65, wz(br));
+      const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.17, 0.22, 12, 1, true), std(COL.amber, { metalness: 0.6, roughness: 0.4, side: THREE.DoubleSide }));
+      bell.position.set(wx(bc), 1.25, wz(br));
+      scene.add(bell);
+    }
+
+    // the weather: mist hangs low and close, rain falls (Steve, v32)
+    buildWeather();
+  }
+
+  // The middle of a group of squares, in board units
+  function middleOf(cells) {
+    const cs = cells.map(([c]) => c), rs = cells.map(([, r]) => r);
+    return { x: (Math.min(...cs) + Math.max(...cs) + 1) / 2 - COLS / 2, z: (Math.min(...rs) + Math.max(...rs) + 1) / 2 - ROWS / 2, w: Math.max(...cs) - Math.min(...cs) + 1 };
+  }
+
+  // A target for a charge: the radar dish on a stand, a bridge pier on each of its squares, or a rocket ramp
+  function buildTarget(t) {
+    const mid = middleOf(t.cells);
+    if (t.model === "dish") {
+      const dx = mid.x, dz = mid.z;
+      box(0.2, 1.2, 0.2, std(0x555b56), dx, 0.6, dz);
+      const dish = new THREE.Mesh(new THREE.SphereGeometry(1.0, 24, 12, 0, Math.PI * 2, 0, Math.PI / 3.2), std(0x9aa09a, { side: THREE.DoubleSide, metalness: 0.3, roughness: 0.6 }));
+      dish.position.set(dx, 0.75, dz + 0.35);
+      dish.rotation.x = -Math.PI / 1.6;
+      dish.castShadow = true;
+      scene.add(dish);
+    }
+    if (t.model === "pier") {
+      t.cells.forEach(([c, r]) => {
+        const p = Models.pier();
+        p.position.set(wx(c), 0, wz(r));
+        scene.add(p);
+      });
+    }
+    if (t.model === "ramp") {
+      const ramp = Models.ramp(mid.w);
+      ramp.position.set(mid.x, 0, mid.z);
+      scene.add(ramp);
+    }
+  }
+
+  // Level 1's watchtower: four legs, a platform and rails
+  function buildTower() {
+    const mid = middleOf(D.tower);
+    const legMat = std(0x4b4237);
+    [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]].forEach(([dx, dz]) => box(0.1, 2.7, 0.1, legMat, mid.x + dx, 1.35, mid.z + dz));
+    box(1.8, 0.1, 1.8, legMat, mid.x, 2.7, mid.z);
+    box(1.8, 0.4, 0.05, legMat, mid.x, 2.95, mid.z - 0.9);
+    box(1.8, 0.4, 0.05, legMat, mid.x, 2.95, mid.z + 0.9);
+  }
+
+  // A lamp post and its pool of light (shot out, it all goes)
+  function buildLamp() {
     const lx = D.lamp.x - COLS / 2, lz = D.lamp.y - ROWS / 2;
     box(0.07, 2.0, 0.07, std(0x4a3a26), lx, 1.0, lz);
     box(0.4, 0.03, 0.03, std(0x2e3236), lx + 0.18, 1.98, lz);
@@ -299,13 +365,124 @@ var Board = (function () {
     poolEdge.renderOrder = LAYER.light;
     scene.add(poolEdge);
     lampParts = [bulb, lampLight, pool, poolEdge];
+  }
 
-    // the alarm bell
-    const [bc, br] = D.bell;
-    box(0.07, 1.3, 0.07, std(0x4b4b45), wx(bc), 0.65, wz(br));
-    const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.17, 0.22, 12, 1, true), std(COL.amber, { metalness: 0.6, roughness: 0.4, side: THREE.DoubleSide }));
-    bell.position.set(wx(bc), 1.25, wz(br));
-    scene.add(bell);
+  // The river (level 2): a glinting sheet of water on each river square, and the bridge's deck and rails over it
+  function buildRiver() {
+    if (!D.water.length) return;
+    const water = std(0x1d3a48, { roughness: 0.25, metalness: 0.3, transparent: true, opacity: 0.85 });
+    D.water.forEach(([c, r]) => {
+      const sheet = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), water);
+      sheet.rotation.x = -Math.PI / 2;
+      sheet.position.set(wx(c), 0.02, wz(r));
+      sheet.receiveShadow = true;
+      scene.add(sheet);
+    });
+    if (!D.deck.length) return;
+    // the deck: planks across the river, a rail along each side
+    const t = Models.textures();
+    const planks = std(0xffffff, { map: t.planks, roughness: 0.9 });
+    const deck = middleOf(D.deck);
+    const rows = D.deck.map(([, r]) => r);
+    const depth = Math.max(...rows) - Math.min(...rows) + 1;
+    box(deck.w + 0.4, 0.12, depth, planks, deck.x, 0.08, deck.z);
+    const rail = std(0x3a2c20);
+    [-1, 1].forEach(side => {
+      const z = deck.z + side * (depth / 2 - 0.05);
+      box(deck.w + 0.4, 0.06, 0.06, rail, deck.x, 0.55, z);
+      for (let i = 0; i <= deck.w; i++) box(0.06, 0.45, 0.06, rail, deck.x - deck.w / 2 + i, 0.33, z);
+    });
+  }
+
+  // Rooms with doors (levels 2 and 3): low walls you can see over from above, no roof, a wooden floor, and a door
+  // frame with the door ajar on each door square. The walls fade when someone is behind them, like the huts
+  function buildRooms() {
+    if (!D.walls.length) return;
+    const t = Models.textures();
+    const wallMat = std(0xffffff, { map: t.brick, roughness: 1, transparent: true });
+    const floorMat = std(0xffffff, { map: t.planks, roughness: 1 });
+    const doorMat = std(0x4a3420, { transparent: true });
+    const room = { meshes: [], mats: [wallMat, doorMat], op: 1, hidden: false };
+    // each wall square: a block of brick
+    D.walls.forEach(([c, r]) => {
+      const m = box(1, 0.95, 1, wallMat, wx(c), 0.475, wz(r));
+      m.userData.hut = room;
+      room.meshes.push(m);
+    });
+    // each door square: a frame, and the door half open
+    D.doors.forEach(([c, r]) => {
+      const across = Rules.blocksMove(c - 1, r) && Rules.blocksMove(c + 1, r);
+      const frame = new THREE.Group();
+      [-0.45, 0.45].forEach(o => frame.add(box(0.1, 0.95, 0.1, doorMat, across ? o : 0, 0.475, across ? 0 : o, frame)));
+      frame.add(box(across ? 1 : 0.1, 0.1, across ? 0.1 : 1, doorMat, 0, 0.9, 0, frame));
+      const leaf = box(0.06, 0.8, 0.8, doorMat, 0, 0.42, 0, frame);
+      leaf.position.set(across ? -0.42 : 0.3, 0.42, across ? 0.3 : -0.42);
+      leaf.rotation.y = across ? 0.4 : Math.PI / 2 + 0.4;
+      frame.position.set(wx(c), 0, wz(r));
+      scene.add(frame);
+      frame.traverse(o => { if (o.isMesh) { o.userData.hut = room; room.meshes.push(o); } });
+    });
+    hutObjs.push(room);
+    // the floor and the name of each room
+    (D.rooms || []).forEach(rm => {
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(rm.w - 2, rm.h - 2), floorMat);
+      floor.rotation.x = -Math.PI / 2;
+      floor.position.set(rm.x + rm.w / 2 - COLS / 2, 0.015, rm.y + rm.h / 2 - ROWS / 2);
+      floor.receiveShadow = true;
+      scene.add(floor);
+      const name = label(rm.name, { font: '400 42px "Special Elite", monospace', h: 0.42 });
+      name.position.set(rm.x + rm.w / 2 - COLS / 2, 1.6, rm.y - ROWS / 2 + 0.2);
+      scene.add(name);
+    });
+  }
+
+  // A level's wire, square by square (level 3): a post on each, three strands to the next
+  function buildWireCells() {
+    const strand = Models.wireMat();
+    const has = new Set(D.wire.map(([c, r]) => c + "," + r));
+    D.wire.forEach(([c, r]) => {
+      const p = Models.post();
+      p.position.x += wx(c);
+      p.position.z = wz(r);
+      scene.add(p);
+      // strands to the neighbours to the east and south (so each run is drawn once)
+      [[1, 0], [0, 1]].forEach(([dx, dy]) => {
+        if (!has.has((c + dx) + "," + (r + dy))) return;
+        [0.3, 0.62, 0.94].forEach(h => scene.add(Models.wire(new THREE.Vector3(wx(c), h, wz(r)), new THREE.Vector3(wx(c + dx), h, wz(r + dy)), strand, 0.035)));
+      });
+    });
+  }
+
+  // The weather (Steve, v32): river mist hangs close and pale; heavy rain falls in streaks
+  let rain = null;
+  function buildWeather() {
+    if (D.weather.midCut || D.weather.farCut) scene.fog = new THREE.Fog(0x1a2228, 14, 34);
+    if (D.weather.noiseScale >= 1) return;
+    const count = 1400;
+    const pos = new Float32Array(count * 6);
+    for (let i = 0; i < count; i++) {
+      const x = (Math.random() - 0.5) * (COLS + 6), y = Math.random() * 9, z = (Math.random() - 0.5) * (ROWS + 6);
+      pos.set([x, y, z, x + 0.05, y - 0.35, z + 0.02], i * 6);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    rain = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0x9fb4c8, transparent: true, opacity: 0.35, depthWrite: false }));
+    scene.add(rain);
+  }
+
+  // Each frame: the rain falls, and starts again at the top
+  function updateRain(dt) {
+    if (!rain) return;
+    const pos = rain.geometry.attributes.position.array;
+    for (let i = 0; i < pos.length; i += 6) {
+      pos[i + 1] -= dt * 9; pos[i + 4] -= dt * 9;
+      pos[i] += dt * 1.2; pos[i + 3] += dt * 1.2;
+      if (pos[i + 4] < 0) {
+        pos[i + 1] += 9; pos[i + 4] += 9;
+        pos[i] -= 1.2; pos[i + 3] -= 1.2;
+      }
+    }
+    rain.geometry.attributes.position.needsUpdate = true;
   }
 
   function buildWire() {
@@ -339,27 +516,26 @@ var Board = (function () {
     scene.add(cut);
   }
 
+  // The woods to look at (level 1's edges), and the trees that block sight and movement (levels 2 and 3)
   function buildWoods() {
     let seed = 7;
     const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
     const starts = new Set(D.squad.map(m => m.c + "," + m.r));
-    const cells = [];
-    for (let r = 0; r < ROWS; r++) {
-      if (r < 8 || r > 13) cells.push([0, r]);
-      if (r < 8 || r > 13) cells.push([1, r]);
-      cells.push([23, r]);
-    }
-    for (let c = 2; c < 23; c++) cells.push([c, 0]);
+    const cells = D.woods.concat(D.trees);
     cells.forEach(([c, r]) => {
       if (starts.has(c + "," + r)) return;
       const tree = Models.pine();
       tree.position.set(wx(c) + (rnd() - 0.5) * 0.5, 0, wz(r) + (rnd() - 0.5) * 0.5);
       scene.add(tree);
+      // a tree out in the play area fades when it hides someone, like the huts (v32)
+      const edge = c <= 0 || c >= COLS - 1 || r <= 0 || r >= ROWS - 1;
+      if (!edge && D.trees.some(([x, y]) => x === c && y === r)) fadeable(tree);
     });
   }
 
   // Where grass tufts may grow: not on huts, crates, posts or the worn paths
   function tuftSkip(c, r) {
+    if (Rules.isWater(c, r)) return true;
     if (Rules.blocksMove(c, r) && !(c <= 1 || c >= 23 || r === 0)) return true;
     const x = c + 0.5, y = r + 0.5;
     return D.paths.some(path => path.some((p, i) => {
@@ -370,14 +546,27 @@ var Board = (function () {
     }));
   }
 
+  // Let a model fade when it hides one of the men (its materials become its own, so only it fades)
+  function fadeable(model) {
+    const obj = { meshes: [], mats: [], op: 1, hidden: false };
+    model.traverse(o => {
+      if (!o.isMesh) return;
+      o.material = o.material.clone();
+      o.material.transparent = true;
+      o.userData.hut = obj;
+      obj.meshes.push(o);
+      obj.mats.push(o.material);
+    });
+    hutObjs.push(obj);
+  }
+
   // Huts: wooden barracks (Steve's pick); every part fades when it hides one of the men
   function buildHuts() {
     D.huts.forEach(h => {
       const cx = h.x + h.w / 2 - COLS / 2, cz = h.y + h.h / 2 - ROWS / 2;
       // the door where the rules want it: the HQ's by the safe, the barracks' where men come out
       let doorX;
-      if (h.name === "Kommandantur") doorX = D.hqDoor[0] + 0.5 - (h.x + h.w / 2);
-      if (h.name === "Kaserne") doorX = D.barracksDoor[0] + 0.5 - (h.x + h.w / 2);
+      if (h.doorAt !== undefined) doorX = h.doorAt + 0.5 - (h.x + h.w / 2);
       const model = Models.barrackHut(h.w - 0.1, h.h - 0.1, doorX);
       model.position.set(cx, 0, cz);
       scene.add(model);
@@ -399,9 +588,10 @@ var Board = (function () {
   // Things that change: men, guards, bodies, cones, overlays
   // =====================================================================
   const ents = {};          // id -> { fig, seq, queue, goal, face, tag, icon }
-  let coneGroup, beamMesh, overlay, markers, papersMark, chargeMark;
+  let coneGroup, beamMesh, overlay, markers, papersMark;
+  const chargeMarks = [];   // a red frame round each target, green once its charge is set
   const beamMat = () => new THREE.MeshBasicMaterial({ color: COL.lamp, transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-  let beamShown = D.searchlight.start;
+  let beamShown = D.searchlight ? D.searchlight.start : 0;
   let conesDirty = true;
   const flashes = [];       // floating words
   const ripples = [];       // noise rings spreading out
@@ -472,9 +662,10 @@ var Board = (function () {
     Object.keys(ents).forEach(dropEnt);
   }
 
-  // The body that a man, guard or dog leaves behind: guard "g1" leaves body "bb1", man "mA" body "bbA", the dog "bbdog"
+  // The body that a man, guard or dog leaves behind: guard "g1" leaves body "bb1", man "mK" body "bbK", a dog "bbdog4"
   function bodyEntOf(id) {
-    if (id === "dog") return "bbdog";
+    // a dog "dog4" leaves body "bdog4", drawn as "bbdog4"
+    if (id.startsWith("dog")) return "bb" + id;
     return "bb" + id.slice(1);
   }
 
@@ -697,7 +888,7 @@ var Board = (function () {
   // burst from the Sten is several). Gives the seconds until the last round arrives
   function muzzle(c, r, tc, tr, quiet, rounds) {
     // the tower guard fires from up his tower
-    const up = D.tower.some(([x, y]) => x === c && y === r) ? 3.6 : 0.9;
+    const up = D.tower && D.tower.some(([x, y]) => x === c && y === r) ? 3.6 : 0.9;
     const from = new THREE.Vector3(wx(c), up, wz(r));
     const to = new THREE.Vector3(wx(tc), 0.8, wz(tr));
     const count = rounds || 1;
@@ -817,8 +1008,9 @@ var Board = (function () {
       }
       routeEnt(e, m);
       e.face = m.face;
-      const pose = m.dragging ? "prone" : poseOf[m.pace];
-      setModel(e, "uk", pose, m.id, Models.kitOfMan(m));
+      // lying flat in the river; in a German uniform he looks like one of them, but keeps his blue ring (v32)
+      const pose = m.dragging || Rules.isWater(m.c, m.r) ? "prone" : poseOf[m.pace];
+      setModel(e, m.disguised ? "de" : "uk", pose, m.id, Models.kitOfMan(m), "uk");
       e.tag.position.y = tagHeight[pose];
       // the papers ride above whoever carries them
       const carrying = st.papers.where === "carried" && st.papers.carrier === m.id;
@@ -851,27 +1043,44 @@ var Board = (function () {
       let e = ents[id];
       if (!e) {
         e = makeEnt(id, new THREE.Group(), g.c, g.r, g.face, g.moveSeq);
-        if (g.tower) e.fig.position.set(D.searchlight.x - COLS / 2 - 0.3, 2.75, D.searchlight.y - ROWS / 2 - 0.3);
-        e.tower = g.tower;
-        const tagText = g.tower ? "T" : g.id.replace("S", "");
+        // the tower guard stands up his tower; the patrol boat's crew stand on the boat
+        const upTower = g.tower && !g.boat;
+        if (upTower) e.fig.position.set(D.searchlight.x - COLS / 2 - 0.3, 2.75, D.searchlight.y - ROWS / 2 - 0.3);
+        e.tower = upTower;
+        if (g.boat) e.lift = 0.16;
+        const tagText = upTower ? "T" : g.id.replace("S", "");
         e.tag = label(tagText, { color: "#0e1210", bg: "#a9afb4", circle: true, h: 0.3, font: '700 40px "Barlow Condensed", sans-serif' });
         e.tag.position.y = 1.25;
         e.fig.add(e.tag);
       }
       // rifle slung while calm or wondering; at the shoulder once he has seen you
       setModel(e, "de", (g.state === "alerted" || g.state === "hunting") ? "aim" : "guard", null, Models.kitOfGuard(g, i));
-      if (!g.tower) routeEnt(e, g);
+      if (!e.tower) routeEnt(e, g);
       e.face = g.face;
       setIcon(e, g.state, 1.7);
     });
 
-    // the dog
-    if (st.dog.alive) {
-      live.add("dog");
-      let e = ents.dog;
-      if (!e) e = makeEnt("dog", dogFigure(COL.dog), st.dog.c, st.dog.r, 180, st.dog.moveSeq);
-      routeEnt(e, st.dog);
+    // the patrol boat itself (level 2): it stays on the river, crew or no crew
+    const boatGuard = st.guards.find(g => g.boat);
+    if (boatGuard) {
+      live.add("vessel");
+      let e = ents.vessel;
+      if (!e) {
+        e = makeEnt("vessel", Models.boat(), boatGuard.c, boatGuard.r, boatGuard.face, boatGuard.moveSeq);
+        e.vessel = true;
+      }
+      routeEnt(e, boatGuard);
+      e.face = boatGuard.face;
     }
+
+    // the dogs, each trotting behind its handler
+    st.dogs.forEach(dg => {
+      if (!dg.alive) return;
+      live.add(dg.id);
+      let e = ents[dg.id];
+      if (!e) e = makeEnt(dg.id, dogFigure(COL.dog), dg.c, dg.r, 180, dg.moveSeq);
+      routeEnt(e, dg);
+    });
 
     // bodies
     st.bodies.forEach(b => {
@@ -895,15 +1104,16 @@ var Board = (function () {
     });
 
     // the papers lying on the ground, the papers and charge rings
-    papersMark.visible = st.papers.where === "safe";
+    if (papersMark) papersMark.visible = st.papers.where === "safe";
     lampParts.forEach(o => { o.visible = st.lampOn; });
-    // dawn: the sky and the light brighten over the last rounds
-    const dawn = Rules.dawnLight(st) / D.DAWN_LIGHT_ROUNDS;
-    sky.intensity = 0.55 + dawn * 0.6;
+    // dawn: the sky and the light brighten over the last rounds; at dusk (level 2) the first rounds are lighter
+    const dawn = D.DAWN_LIGHT_ROUNDS ? Rules.dawnLight(st) / D.DAWN_LIGHT_ROUNDS : (st.round <= D.weather.duskRounds ? 0.6 - st.round * 0.15 : 0);
+    // a touch more light in the rain (level 3), so the dark forest still reads
+    sky.intensity = 0.55 + dawn * 0.6 + (D.weather.noiseScale < 1 ? 0.2 : 0);
     sky.color.setHex(dawn > 0 ? 0x9fb0c8 : 0x6f86a8);
     scene.background.setRGB(0.043 + dawn * 0.2, 0.063 + dawn * 0.22, 0.051 + dawn * 0.3);
     scene.fog.color.copy(scene.background);
-    chargeMark.material.color.setHex(st.charge ? COL.tommy : COL.red);
+    chargeMarks.forEach(m => { m.material.color.setHex(st.charges[m.userData.target] ? COL.tommy : COL.red); });
     if (st.papers.where === "ground") {
       dropped.visible = true;
       dropped.position.set(wx(st.papers.c), 0.6, wz(st.papers.r));
@@ -920,25 +1130,28 @@ var Board = (function () {
       c.geometry.dispose();
       c.material.dispose();
     }
+    // how far the guards see in this level's weather and light
+    const ranges = Rules.sightRanges(st);
     st.guards.forEach(g => {
       if (g.state === "dead" || g.tower) return;
       const col = g.state === "calm" ? 0xb8c0c6 : (g.state === "suspicious" ? COL.amber : COL.red);
       const ox = g.c + 0.5, oy = g.r + 0.5;
       // how far he sees runners and lit men, and (stronger) how far he sees anyone; each with its edge drawn
       // (Steve, v25: a bit more obvious, and over the move squares)
-      const far = conePts(ox, oy, g.face, D.SIGHT_HALF, D.MID + 0.5);
-      const near = conePts(ox, oy, g.face, D.SIGHT_HALF, D.CLOSE + Rules.dawnLight(st) + 0.5);
+      const far = conePts(ox, oy, g.face, D.SIGHT_HALF, ranges.mid + 0.5);
+      const near = conePts(ox, oy, g.face, D.SIGHT_HALF, ranges.close + 0.5);
       coneGroup.add(flatShape(far, col, 0.13, 0.055));
       coneGroup.add(flatShape(near, col, 0.24, 0.058));
       coneGroup.add(flatOutline(far, col, 0.45, 0.062));
       coneGroup.add(flatOutline(near, col, 0.75, 0.064));
     });
     coneGroup.children.forEach(c => { c.renderOrder = LAYER.cones; });
-    // the dog's nose
-    if (st.dog.alive) {
-      coneGroup.add(flatRing(D.SMELL + 0.42, D.SMELL + 0.5, 0xb08a5c, 0.7, wx(st.dog.c), wz(st.dog.r), 0.04));
-      coneGroup.add(flatDisc(D.SMELL + 0.42, 0x8a6a45, 0.1, wx(st.dog.c), wz(st.dog.r), 0.035));
-    }
+    // each dog's nose
+    st.dogs.forEach(dg => {
+      if (!dg.alive) return;
+      coneGroup.add(flatRing(D.SMELL + 0.42, D.SMELL + 0.5, 0xb08a5c, 0.7, wx(dg.c), wz(dg.r), 0.04));
+      coneGroup.add(flatDisc(D.SMELL + 0.42, 0x8a6a45, 0.1, wx(dg.c), wz(dg.r), 0.035));
+    });
   }
 
   // Overlays the page asks for: reachable squares, the hovered path, a noise ring, targets, selection
@@ -1089,6 +1302,7 @@ var Board = (function () {
       while (o && !Object.values(ents).some(e => e.fig === o)) o = o.parent;
       const e = Object.values(ents).find(x => x.fig === o);
       if (e && e.tower) return { c: D.tower[0][0], r: D.tower[0][1] };
+      if (e && e.vessel) return { c: Math.round(e.goal.x + COLS / 2 - 0.5), r: Math.round(e.goal.z + ROWS / 2 - 0.5) };
       if (e) return { c: Math.round(e.goal.x + COLS / 2 - 0.5), r: Math.round(e.goal.z + ROWS / 2 - 0.5) };
     }
     const p = new THREE.Vector3();
@@ -1180,6 +1394,10 @@ var Board = (function () {
     Object.values(ents).forEach(e => {
       if (e.tower) { e.fig.rotation.y = faceToY(e.face); return; }
       const p = e.fig.position;
+      // a man in the river sinks to his shoulders; the boat's crew stand on its deck (v32)
+      const inWater = !e.vessel && !e.lift && Rules.isWater(Math.floor(p.x + COLS / 2), Math.floor(p.z + ROWS / 2));
+      const height = e.lift || (inWater ? -0.22 : 0);
+      p.y += (height - p.y) * 0.25;
       if (e.queue.length) {
         const q = e.queue[0];
         const dx = q.x - p.x, dz = q.z - p.z;
@@ -1208,22 +1426,31 @@ var Board = (function () {
       if (conesDirty && !moving()) { rebuildCones(lastState); conesDirty = false; }
       // the searchlight swings to where the rules have it
       let diff = lastState.beam - beamShown;
-      beamShown += diff * Math.min(1, dt * 2.5);
-      if (beamMesh) { coneGroup.parent.remove(beamMesh); beamMesh.geometry.dispose(); }
-      beamMesh = flatShape(conePts(D.searchlight.x, D.searchlight.y, beamShown, D.searchlight.half, D.searchlight.range), COL.lamp, 0.32, 0.052, true);
-      beamMesh.material.dispose();
-      beamMesh.material = sharedBeamMat;
-      beamMesh.renderOrder = LAYER.light;
-      scene.add(beamMesh);
-      const rad = beamShown * Math.PI / 180;
-      spot.target.position.set(D.searchlight.x + Math.cos(rad) * 9 - COLS / 2, 0, D.searchlight.y + Math.sin(rad) * 9 - ROWS / 2);
+      if (beamMesh) { coneGroup.parent.remove(beamMesh); beamMesh.geometry.dispose(); beamMesh = null; }
+      // the beam shines from the tower, or from the boat where it is on screen now (none once its crew is dead)
+      const crew = lastState.guards.find(g => g.tower);
+      const light = D.searchlight && crew && crew.state !== "dead" ? lightOnScreen() : null;
+      if (light) {
+        // a spinning light turns the short way round
+        if (D.searchlight.spin) diff = Math.atan2(Math.sin(diff * Math.PI / 180), Math.cos(diff * Math.PI / 180)) * 180 / Math.PI;
+        beamShown = lastState.beam - diff + diff * Math.min(1, dt * 2.5);
+        beamMesh = flatShape(conePts(light.x, light.y, beamShown, D.searchlight.half, D.searchlight.range), COL.lamp, 0.32, 0.052, true);
+        beamMesh.material.dispose();
+        beamMesh.material = sharedBeamMat;
+        beamMesh.renderOrder = LAYER.light;
+        scene.add(beamMesh);
+        const rad = beamShown * Math.PI / 180;
+        if (D.searchlight.boat) spot.position.set(light.x - COLS / 2, 0.9, light.y - ROWS / 2);
+        spot.target.position.set(light.x + Math.cos(rad) * 9 - COLS / 2, 0, light.y + Math.sin(rad) * 9 - ROWS / 2);
+        spot.visible = true;
+      } else if (spot) spot.visible = false;
     }
 
     // pulses, floating words, ripples
     const p = still ? 1 : 0.6 + 0.4 * Math.sin(t / 250);
     overlay.children.forEach(o => { if (o.userData.pulse) o.material.opacity = p; });
-    papersMark.material.opacity = p;
-    chargeMark.material.opacity = p;
+    if (papersMark) papersMark.material.opacity = p;
+    chargeMarks.forEach(m => { m.material.opacity = p; });
     for (let i = flashes.length - 1; i >= 0; i--) {
       const f = flashes[i];
       f.t += dt;
@@ -1250,6 +1477,7 @@ var Board = (function () {
     updateShots(dt);
     updateHop(dt);
 
+    updateRain(dt);
     updateRoofs();
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
@@ -1257,13 +1485,21 @@ var Board = (function () {
 
   let sharedBeamMat, dropped;
 
+  // Where the searchlight is on the board now, in squares: the tower, or the boat as it is drawn (it moves smoothly)
+  function lightOnScreen() {
+    if (!D.searchlight.boat) return { x: D.searchlight.x, y: D.searchlight.y };
+    const v = ents.vessel;
+    if (!v) return null;
+    return { x: v.fig.position.x + COLS / 2, y: v.fig.position.z + ROWS / 2 };
+  }
+
   // =====================================================================
   // Portraits (Steve, v21): a picture of a figure for the info card, drawn once a kind and kept
   // =====================================================================
   const portraits = {};
   let portraitKit = null;
-  function portrait(side, pose, kit) {
-    const k = side + ":" + pose + ":" + (kit ? kit.weapon + kit.variant : "");
+  function portrait(side, pose, kit, ringSide) {
+    const k = side + ":" + pose + ":" + (kit ? kit.weapon + kit.variant : "") + ":" + (ringSide || side);
     if (portraits[k]) return portraits[k];
     // a small renderer of its own, with a little studio: a soft light all round and a key light from the front left
     if (!portraitKit) {
@@ -1280,7 +1516,7 @@ var Board = (function () {
       portraitKit = { r, sc, cam };
     }
     // the figure on its base, turned three-quarters to the camera
-    const fig = Models.figure(side, pose, kit);
+    const fig = Models.figure(side, pose, kit, ringSide);
     fig.rotation.y = 0.5;
     portraitKit.sc.add(fig);
     portraitKit.r.render(portraitKit.sc, portraitKit.cam);
@@ -1309,24 +1545,34 @@ var Board = (function () {
     scene.add(overlay);
     sharedBeamMat = beamMat();
 
-    // the papers in the safe (a ring on the HQ roof by its door) and the dish's charge ring
-    papersMark = flatRing(0.28, 0.36, COL.red, 1, wx(D.hqDoor[0]), wz(D.hqDoor[1]) - 1, 1.45);
-    papersMark.material.depthTest = false;
-    papersMark.renderOrder = 15;
-    scene.add(papersMark);
-    const pl = label("PAPERS: take them at this door", { color: "#e15c44", h: 0.4 });
-    pl.position.set(wx(D.hqDoor[0]), 0.55, wz(D.hqDoor[1]) + 0.1);
-    scene.add(pl);
-    papersMark.userData.label = pl;
-    // where the sapper sets the charge: a red frame on the ground round the squares next to the dish (Steve, v27:
+    // the papers in the safe: a ring on the HQ roof by its door (level 1), or on the bunker floor (level 3)
+    if (D.hqDoor) {
+      const indoors = D.walls.length > 0;
+      papersMark = indoors
+        ? flatRing(0.28, 0.36, COL.red, 1, wx(D.hqDoor[0]), wz(D.hqDoor[1]), 0.08)
+        : flatRing(0.28, 0.36, COL.red, 1, wx(D.hqDoor[0]), wz(D.hqDoor[1]) - 1, 1.45);
+      papersMark.material.depthTest = false;
+      papersMark.renderOrder = 15;
+      scene.add(papersMark);
+      const pl = label(D.papersLabel, { color: "#e15c44", h: 0.4 });
+      pl.position.set(wx(D.hqDoor[0]), indoors ? 1.3 : 0.55, wz(D.hqDoor[1]) + 0.1);
+      scene.add(pl);
+      papersMark.userData.label = pl;
+    }
+    // where the sapper sets each charge: a red frame on the ground round the squares next to the target (Steve, v27:
     // the old ring floated in the air north of the dish, so he looked 4-5 squares off when he could set it)
-    const nearDish = dishSurround();
-    chargeMark = flatFrame(nearDish.c0, nearDish.r0, nearDish.c1, nearDish.r1, 0.09, COL.red, 1, 0.07);
-    chargeMark.renderOrder = LAYER.cones + 1;
-    scene.add(chargeMark);
-    const cl = label("CHARGE: sapper, from inside the red line", { color: "#e15c44", h: 0.36 });
-    cl.position.set((nearDish.c0 + nearDish.c1 + 1) / 2 - COLS / 2, 0.35, nearDish.r1 + 1.35 - ROWS / 2);
-    scene.add(cl);
+    D.targets.forEach(t => {
+      const near = targetSurround(t);
+      const frame = flatFrame(near.c0, near.r0, near.c1, near.r1, 0.09, COL.red, 1, 0.07);
+      frame.renderOrder = LAYER.cones + 1;
+      frame.userData.target = t.id;
+      scene.add(frame);
+      chargeMarks.push(frame);
+      const words = D.targets.length === 1 ? "CHARGE: sapper, from inside the red line" : "CHARGE: " + t.name;
+      const cl = label(words, { color: "#e15c44", h: 0.36 });
+      cl.position.set((near.c0 + near.c1 + 1) / 2 - COLS / 2, 0.35, near.r1 + 1.35 - ROWS / 2);
+      scene.add(cl);
+    });
     dropped = label("papers", { color: "#0e1210", bg: "#e1e4d6", h: 0.3 });
     dropped.visible = false;
     scene.add(dropped);
@@ -1344,6 +1590,7 @@ var Board = (function () {
   }
 
   function hidePapersLabel(hide) {
+    if (!papersMark) return;
     if (papersMark && papersMark.userData.label) papersMark.userData.label.visible = !hide;
   }
 

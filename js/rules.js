@@ -4,37 +4,72 @@ var Rules = (function () {
   const D = (typeof DATA !== "undefined") ? DATA : require("./data.js");
   const COLS = D.COLS, ROWS = D.ROWS;
 
+  // The levels (Steve, v32): in the page js/levels.js has already put the level on DATA; in Node it's level 1 to start
+  const LV = (typeof Levels !== "undefined") ? Levels : require("./levels.js");
+  if (D.level === undefined) LV.apply(D, 1);
+
   // =====================================================================
-  // The map: which squares block sight and which block movement
+  // The map: which squares block sight and which block movement (built again for each level)
   // =====================================================================
   const key = (c, r) => c + "," + r;
-  const sightBlock = {};
-  const moveBlock = {};
+  let sightBlock = {};   // squares nobody can see through
+  let moveBlock = {};    // squares nobody can walk onto
+  let waterAt = {};      // river: our men can swim it, the guards can't walk into it
+  let doorAt = {};       // doors: walk through, they block sight, and creak when one of our men opens one
 
-  // huts, crates and the dish block both
-  D.huts.forEach(h => {
-    for (let x = h.x; x < h.x + h.w; x++) {
-      for (let y = h.y; y < h.y + h.h; y++) sightBlock[key(x, y)] = true;
+  // Work out which squares block what, from the level's map on DATA
+  function buildMap() {
+    sightBlock = {};
+    moveBlock = {};
+    waterAt = {};
+    doorAt = {};
+    // huts block both
+    D.huts.forEach(h => {
+      for (let x = h.x; x < h.x + h.w; x++) {
+        for (let y = h.y; y < h.y + h.h; y++) sightBlock[key(x, y)] = true;
+      }
+    });
+    // crates, sandbags, trees, the walls of rooms and the targets for the charges block both
+    const solid = D.crates.concat(D.sandbags, D.trees, D.walls);
+    D.targets.forEach(t => { t.cells.forEach(p => solid.push(p)); });
+    solid.forEach(p => { sightBlock[key(p[0], p[1])] = true; });
+    Object.keys(sightBlock).forEach(k => { moveBlock[k] = true; });
+    // doors block sight only
+    D.doors.forEach(p => { doorAt[key(p[0], p[1])] = true; sightBlock[key(p[0], p[1])] = true; });
+    // the river
+    D.water.forEach(p => { waterAt[key(p[0], p[1])] = true; });
+    // the tower's legs and the wire block movement only (you can see through them)
+    (D.tower || []).forEach(p => { moveBlock[key(p[0], p[1])] = true; });
+    D.wire.forEach(p => { moveBlock[key(p[0], p[1])] = true; });
+    // level 1's wire: a fence all round, with the gap the sapper cut
+    if (D.fence) {
+      const gap = {};
+      (D.gap || []).forEach(p => { gap[key(p[0], p[1])] = true; });
+      const F = D.fence;
+      for (let r = F.y0; r <= F.y1; r++) {
+        [F.x0, F.x1].forEach(c => { if (!gap[key(c, r)]) moveBlock[key(c, r)] = true; });
+      }
+      for (let c = F.x0; c <= F.x1; c++) {
+        [F.y0, F.y1].forEach(r => { if (!gap[key(c, r)]) moveBlock[key(c, r)] = true; });
+      }
     }
-  });
-  D.crates.concat(D.dish).forEach(p => { sightBlock[key(p[0], p[1])] = true; });
-  Object.keys(sightBlock).forEach(k => { moveBlock[k] = true; });
-
-  // the tower's legs and the wire block movement only (you can see through them)
-  D.tower.forEach(p => { moveBlock[key(p[0], p[1])] = true; });
-  const gap = {};
-  D.gap.forEach(p => { gap[key(p[0], p[1])] = true; });
-  const F = D.fence;
-  for (let r = F.y0; r <= F.y1; r++) {
-    [F.x0, F.x1].forEach(c => { if (!gap[key(c, r)]) moveBlock[key(c, r)] = true; });
   }
-  for (let c = F.x0; c <= F.x1; c++) {
-    [F.y0, F.y1].forEach(r => { if (!gap[key(c, r)]) moveBlock[key(c, r)] = true; });
+  buildMap();
+
+  // Play level n from now on (Node's tests; the page loads the level from its address instead)
+  function useLevel(n) {
+    LV.apply(D, n);
+    buildMap();
+    return D.level;
   }
 
   const out = (c, r) => c < 0 || r < 0 || c >= COLS || r >= ROWS;
   const blocksSight = (c, r) => out(c, r) || !!sightBlock[key(c, r)];
   const blocksMove = (c, r) => out(c, r) || !!moveBlock[key(c, r)];
+  const isWater = (c, r) => !!waterAt[key(c, r)];
+  const isDoor = (c, r) => !!doorAt[key(c, r)];
+  // the guards keep out of the river as well
+  const blocksGuard = (c, r) => blocksMove(c, r) || isWater(c, r);
   const isOutside = (c, r) => c <= D.outsideX;
 
   // =====================================================================
@@ -68,8 +103,21 @@ var Rules = (function () {
 
   // Where a guard looks from: the middle of his square, or the top of the tower
   function eye(g) {
+    // the patrol boat's crew look from the boat (level 2)
+    if (g.boat) return centre(g.c, g.r);
     if (g.tower) return { x: D.searchlight.x, y: D.searchlight.y };
     return centre(g.c, g.r);
+  }
+
+  // Where the searchlight shines from: the tower, or the patrol boat wherever it is now (null: no searchlight)
+  function lightAt(st) {
+    if (!D.searchlight) return null;
+    // the boat's light moves with the boat
+    if (D.searchlight.boat) {
+      const boat = st.guards.find(g => g.boat);
+      return boat ? centre(boat.c, boat.r) : null;
+    }
+    return { x: D.searchlight.x, y: D.searchlight.y };
   }
 
   // =====================================================================
@@ -113,29 +161,33 @@ var Rules = (function () {
       rand: makeRng(seed === undefined ? Date.now() : seed),
       forceDice: [],
       forcePct: [],      // tests: the next kill rolls (1-100)
-      beam: D.searchlight.start,
+      level: D.level,
+      beam: D.searchlight ? D.searchlight.start : 0,
       beamDir: 1,
       reinforced: 0,
       kills: 0,
       bodies: [],
-      papers: { where: "safe", carrier: null, c: null, r: null },
-      charge: false,
-      lampOn: true,
+      // the papers wait in the safe, on a level that has them (where "none" on one that doesn't)
+      papers: { where: D.hqDoor ? "safe" : "none", carrier: null, c: null, r: null },
+      charges: {},        // the targets with a charge set on them: target id -> true
+      lampOn: !!D.lamp,
       leads: {},          // once the alarm is up: where the guards last saw or heard someone
       guards: D.guards.map(g => ({
         id: g.id, name: g.name, c: g.c, r: g.r, face: g.face,
-        tower: !!g.tower, dog: !!g.dog, turns: g.turns || null, ti: 0,
+        tower: !!g.tower, boat: !!g.boat, dog: !!g.dog, turns: g.turns || null, ti: 0,
         route: expandRoute(g.route), pi: 0, dir: 1,
         state: "calm", spot: null, look: 0, path: [], moveSeq: 0
       })),
-      dog: { c: D.dogStart[0], r: D.dogStart[1], alive: true, path: [], moveSeq: 0, barkedTick: -1 },
+      // each dog handler's dog trots behind him (level 3 has two)
+      dogs: D.guards.filter(g => g.dog).map(g => ({ id: "dog" + g.id, handler: g.id, c: g.dogAt[0], r: g.dogAt[1], alive: true, path: [], moveSeq: 0, barkedTick: -1 })),
       squad: D.squad.map(m => ({
         id: m.id, name: m.name, role: m.role, weapon: m.weapon, knife: m.knife || 0, charge: !!m.charge, binoculars: !!m.binoculars,
         c: m.c, r: m.r, pace: "sneak", moved: false, acted: false, alive: true,
-        dragging: null, draggedThisTurn: false, overwatch: false, frozen: false, frozenRolls: {}, moveRolls: {}, path: [], moveSeq: 0, face: 0
+        dragging: null, draggedThisTurn: false, overwatch: false, frozen: false, frozenRolls: {}, moveRolls: {}, path: [], moveSeq: 0, face: 0,
+        disguised: false
       }))
     };
-    say(st, "Round 1. The wire is cut. Get the papers, set the charge, get out.", "info");
+    say(st, "Round 1. " + D.opening, "info");
     return st;
   }
 
@@ -149,6 +201,17 @@ var Rules = (function () {
   const towerGuard = st => st.guards.find(g => g.tower);
   const living = st => st.guards.filter(g => g.state !== "dead");
   const paceOf = m => D.paces[m.dragging ? "crawl" : m.pace];
+  // A dog by its id ("dog4"), and the living dogs
+  const dogOf = (st, id) => st.dogs.find(d => d.id === id);
+  const livingDogs = st => st.dogs.filter(d => d.alive);
+  // Is he in the river (level 2)? A swimmer only crawls, is as hard to see as a man lying flat, and can't fight
+  const swimming = m => isWater(m.c, m.r);
+  // Lying flat for the guards' eyes: crawling, frozen, dragging a body, or swimming
+  const flatNow = m => paceOf(m) === D.paces.crawl || swimming(m);
+  // In a German uniform and walking (not running or lying flat): only seen for what he is close up (Steve, v32)
+  const disguisedNow = m => !!m.disguised && !m.dragging && m.pace === "sneak" && !swimming(m);
+  // How far a sound carries in this level's weather: heavy rain halves it (Steve, v32)
+  const carries = radius => radius * D.weather.noiseScale;
 
   function roll(st) {
     if (st.forceDice.length) return st.forceDice.shift();
@@ -186,8 +249,9 @@ var Rules = (function () {
 
   // Is a square taken by somebody (other than `ignore`)?
   function occupied(st, c, r, ignore) {
-    if (st.guards.some(g => g !== ignore && g.state !== "dead" && !g.tower && g.c === c && g.r === r)) return true;
-    if (st.dog.alive && st.dog !== ignore && st.dog.c === c && st.dog.r === r) return true;
+    // (the tower guard is up his tower; the patrol boat takes its square of river)
+    if (st.guards.some(g => g !== ignore && g.state !== "dead" && (!g.tower || g.boat) && g.c === c && g.r === r)) return true;
+    if (st.dogs.some(d => d.alive && d !== ignore && d.c === c && d.r === r)) return true;
     if (st.squad.some(m => m !== ignore && m.alive && m.c === c && m.r === r)) return true;
     return false;
   }
@@ -197,12 +261,17 @@ var Rules = (function () {
   // =====================================================================
   // In the lamp's light (until somebody shoots it out)
   function inLamp(st, c, r) {
-    if (!st.lampOn) return false;
+    if (!st.lampOn || !D.lamp) return false;
     return dist(centre(c, r), D.lamp) <= D.lamp.r;
   }
 
   function inBeam(st, c, r) {
-    const L = D.searchlight;
+    // no searchlight on this level, or its crew are dead
+    const from = lightAt(st);
+    if (!from) return false;
+    const crew = st.guards.find(g => g.tower);
+    if (!crew || crew.state === "dead") return false;
+    const L = { x: from.x, y: from.y, half: D.searchlight.half, range: D.searchlight.range };
     const p = centre(c, r);
     const d = dist(L, p);
     if (d > L.range || d < 0.5) return false;
@@ -216,24 +285,43 @@ var Rules = (function () {
 
   // How light the sky is: 0 all night, then 1 more each round over the last few before dawn
   function dawnLight(st) {
+    // a level that ends before dawn (the bridge) never lightens
+    if (!D.dawn) return 0;
     return Math.max(0, st.round - (D.DAWN_ROUND - D.DAWN_LIGHT_ROUNDS));
+  }
+
+  // How light it still is at dusk (level 2): a square more over the first rounds, then dark (Steve, v32)
+  function duskLight(st) {
+    return st.round <= D.weather.duskRounds ? 1 : 0;
+  }
+
+  // How far the guards see in this level's weather and light: close (anyone), mid (runners and lit men), far (lit men)
+  function sightRanges(st) {
+    const light = dawnLight(st) + duskLight(st);
+    return {
+      close: D.CLOSE + light,
+      crawl: D.CRAWL_CLOSE + light,
+      disguise: D.DISGUISE_CLOSE,
+      mid: D.MID - D.weather.midCut,
+      far: D.FAR - D.weather.farCut
+    };
   }
 
   // The time on the clock at the start of a round, as "03:04"
   function clock(round) {
-    const mins = D.START_TIME + (round - 1) * D.ROUND_MINUTES;
+    const mins = (D.START_TIME + (round - 1) * D.ROUND_MINUTES) % 1440;
     return String(Math.floor(mins / 60)).padStart(2, "0") + ":" + String(mins % 60).padStart(2, "0");
   }
 
-  // How close a guard sees anyone: 3 squares, 2 if he's lying flat (Steve, v29), plus the dawn light
+  // How close a guard sees anyone: 3 squares, 2 if he's lying flat (Steve, v29), plus the dawn or dusk light
   function closeRange(st, opts) {
+    const ranges = sightRanges(st);
     // a crawling man is only seen this close
-    const base = opts.crawl ? D.CRAWL_CLOSE : D.CLOSE;
-    // the sky lightening adds a square a round at the end
-    return base + dawnLight(st);
+    return opts.crawl ? ranges.crawl : ranges.close;
   }
 
-  // Can guard g see the square (c, r)? opts.run: the man there is running; opts.crawl: he's lying flat; opts.body: it's a body
+  // Can guard g see the square (c, r)? opts.run: the man there is running; opts.crawl: he's lying flat;
+  // opts.disguised: he's walking in a German uniform; opts.body: it's a body
   function canSee(st, g, c, r, opts) {
     opts = opts || {};
     if (g.state === "dead") return false;
@@ -241,9 +329,12 @@ var Rules = (function () {
     const e = eye(g);
 
     // the tower guard watches his searchlight's beam
+    const ranges = sightRanges(st);
+    // a man in a German uniform, walking, further off than this, is taken for one of their own
+    if (opts.disguised && dist(e, t) > ranges.disguise + 0.5) return false;
     if (g.tower) {
       if (inBeam(st, c, r)) return true;
-      if (st.alarm) return dist(e, t) <= D.MID + 0.5 && los(e, t);
+      if (st.alarm) return dist(e, t) <= ranges.mid + 0.5 && los(e, t);
       return false;
     }
 
@@ -254,20 +345,20 @@ var Rules = (function () {
     // close up he sees anyone (a man lying flat only closer still); as dawn comes, a square further each round
     if (d <= closeRange(st, opts) + 0.5) return true;
     const lit = isLit(st, c, r);
-    if (d <= D.MID + 0.5) return lit || st.alarm || (!!opts.run && !opts.body);
-    return lit && d <= D.FAR + 0.5;
+    if (d <= ranges.mid + 0.5) return lit || st.alarm || (!!opts.run && !opts.body);
+    return lit && d <= ranges.far + 0.5;
   }
 
   // =====================================================================
   // Noise, suspicion and alerts
   // =====================================================================
 
-  // A sound at (x, y) carrying `radius` squares (half that through a wall)
+  // A sound at (x, y) carrying `radius` squares (half that through a wall; half again in heavy rain)
   function noise(st, x, y, radius, what, skip) {
     const src = { x, y };
     const heard = living(st).filter(g => {
       if (g === skip) return false;
-      let reach = radius + 0.5;
+      let reach = carries(radius) + 0.5;
       if (!los(src, eye(g))) reach = reach / 2;
       return dist(src, eye(g)) <= reach;
     });
@@ -315,7 +406,7 @@ var Rules = (function () {
   function hearers(st, c, r, radius) {
     const p = centre(c, r);
     return living(st).filter(g => {
-      let reach = radius + 0.5;
+      let reach = carries(radius) + 0.5;
       if (!los(p, eye(g))) reach /= 2;
       return dist(p, eye(g)) <= reach;
     }).map(g => g.name);
@@ -327,23 +418,28 @@ var Rules = (function () {
     let need = D.FREEZE_SPOT;
     if (isLit(st, m.c, m.r)) need -= 1;
     if (dist(eye(g), centre(m.c, m.r)) <= D.FREEZE_CLOSE + 0.5) need -= 2;
-    if (m.pace === "crawl") need += 1;
+    if (m.pace === "crawl" || swimming(m)) need += 1;
     return needOf(need);
   }
 
   // Does guard g spot man m now? A frozen man gets a roll, once a guard for each freeze, unless he's right beside him
   function spots(st, g, m) {
-    // lying flat (crawling, frozen or dragging) he's only seen close up
-    const flat = paceOf(m) === D.paces.crawl;
-    if (!canSee(st, g, m.c, m.r, { run: m.pace === "run" && !m.frozen, crawl: flat })) return false;
+    // lying flat (crawling, frozen, dragging or swimming) he's only seen close up; in a German uniform, walking, only
+    // closer still
+    if (!canSee(st, g, m.c, m.r, sightOpts(m))) return false;
     if (st.moving === m.id) return movingRoll(st, g, m);
     if (!m.frozen) return true;
     return frozenRoll(st, g, m);
   }
 
+  // How a guard's eyes take a man as he is now: running, lying flat, or walking in a German uniform
+  function sightOpts(m) {
+    return { run: m.pace === "run" && !m.frozen && !swimming(m), crawl: flatNow(m), disguised: disguisedNow(m) };
+  }
+
   // What a guard needs to spot a man moving into (c, r) that he can see: close up 2+, further off 4+
   function moveNeed(st, g, c, r) {
-    const close = dist(eye(g), centre(c, r)) <= D.CLOSE + dawnLight(st) + 0.5;
+    const close = dist(eye(g), centre(c, r)) <= sightRanges(st).close + 0.5;
     return needOf(close ? D.SEEN_CLOSE : D.SEEN_FAR);
   }
 
@@ -410,23 +506,23 @@ var Rules = (function () {
     });
   }
 
-  // The dog smells anyone close, in any direction
+  // Each dog smells anyone close, in any direction (even in a German uniform)
   function dogCheck(st) {
-    const dg = st.dog;
-    if (!dg.alive) return;
-    const p = centre(dg.c, dg.r);
-    const m = st.squad.find(x => x.alive && dist(p, centre(x.c, x.r)) <= D.SMELL + 0.5);
-    if (m) bark(st, m);
+    livingDogs(st).forEach(dg => {
+      const p = centre(dg.c, dg.r);
+      const m = st.squad.find(x => x.alive && dist(p, centre(x.c, x.r)) <= D.SMELL + 0.5);
+      if (m) bark(st, m, dg);
+    });
   }
 
-  function bark(st, m) {
-    const dg = st.dog;
+  // A dog barks at a man it smells (or that went for it): its handler is alerted, and others hear the barking
+  function bark(st, m, dg) {
     if (dg.barkedTick === st.tick) return;
     dg.barkedTick = st.tick;
     say(st, "The dog smells " + m.name + " and barks!", "bad");
     if (st.alarm) st.leads[m.id] = { c: m.c, r: m.r };
     event(st, { type: "bark", c: dg.c, r: dg.r });
-    const handler = st.guards.find(g => g.dog);
+    const handler = guard(st, dg.handler);
     if (handler && handler.state !== "dead") alert(st, handler, m.c, m.r, m.name + " (the dog found him)");
     const p = centre(dg.c, dg.r);
     noise(st, p.x, p.y, D.BARK, "the dog barking", handler);
@@ -447,9 +543,12 @@ var Rules = (function () {
   // The commandos: moving
   // =====================================================================
 
-  // Every square a man can reach this turn: Map of "c,r" -> { d, prev }
+  // Every square a man can reach this turn: Map of "c,r" -> { d, prev }.
+  // The river (level 2): he can wade in at any pace, but once in the water he only goes on swimming, which is a crawl;
+  // and not with a body
   function reachable(st, m) {
     const steps = paceOf(m).sq;
+    const crawling = paceOf(m) === D.paces.crawl;
     const seen = new Map();
     seen.set(key(m.c, m.r), { c: m.c, r: m.r, d: 0, prev: null });
     const queue = [[m.c, m.r]];
@@ -457,12 +556,16 @@ var Rules = (function () {
       const [c, r] = queue.shift();
       const here = seen.get(key(c, r));
       if (here.d >= steps) continue;
+      // in the water, only a swimmer (a crawl) goes any further
+      if (isWater(c, r) && !crawling) continue;
       for (let dx = -1; dx <= 1; dx++) {
         for (let dy = -1; dy <= 1; dy++) {
           if (!dx && !dy) continue;
           const nc = c + dx, nr = r + dy;
           if (seen.has(key(nc, nr))) continue;
           if (blocksMove(nc, nr) || occupied(st, nc, nr, m)) continue;
+          // no swimming with a body
+          if (m.dragging && isWater(nc, nr)) continue;
           // no squeezing diagonally between two solid squares
           if (dx && dy && blocksMove(c + dx, r) && blocksMove(c, r + dy)) continue;
           seen.set(key(nc, nr), { c: nc, r: nr, d: here.d + 1, prev: key(c, r) });
@@ -538,23 +641,29 @@ var Rules = (function () {
     const pace = paceOf(m);
     const heard = new Set(), seen = new Set(), spotChance = {};
     let smelled = false;
+    let door = false;
     for (const [sc, sr] of path) {
       const p = centre(sc, sr);
+      // his footsteps, and a door creaking as he opens it
+      const sound = Math.max(pace.noise, isDoor(sc, sr) ? D.DOOR_NOISE : 0);
+      if (isDoor(sc, sr)) door = true;
+      // how the guards' eyes take him on this square (lying flat in the water, walking in a uniform)
+      const how = { run: pace === D.paces.run && !isWater(sc, sr), crawl: pace === D.paces.crawl || isWater(sc, sr), disguised: !!m.disguised && pace === D.paces.sneak && !m.dragging && !isWater(sc, sr) };
       living(st).forEach(g => {
-        if (pace.noise > 0) {
-          let reachN = pace.noise + 0.5;
+        if (sound > 0) {
+          let reachN = carries(sound) + 0.5;
           if (!los(p, eye(g))) reachN /= 2;
           if (dist(p, eye(g)) <= reachN) heard.add(g.name);
         }
-        if (canSee(st, g, sc, sr, { run: pace === D.paces.run, crawl: pace === D.paces.crawl })) {
+        if (canSee(st, g, sc, sr, how)) {
           seen.add(g.name);
           const p2 = chance(moveNeed(st, g, sc, sr));
           spotChance[g.name] = Math.max(spotChance[g.name] || 0, p2);
         }
       });
-      if (st.dog.alive && dist(p, centre(st.dog.c, st.dog.r)) <= D.SMELL + 0.5) smelled = true;
+      if (livingDogs(st).some(dg => dist(p, centre(dg.c, dg.r)) <= D.SMELL + 0.5)) smelled = true;
     }
-    return { path, steps: path.length, noise: pace.noise, heard: [...heard], seen: [...seen], spotChance, smelled, outside: isOutside(c, r), lit: isLit(st, c, r) };
+    return { path, steps: path.length, noise: pace.noise, heard: [...heard], seen: [...seen], spotChance, smelled, outside: isOutside(c, r), lit: isLit(st, c, r), door, swim: isWater(c, r) };
   }
 
   function setPace(st, id, pace) {
@@ -582,8 +691,8 @@ var Rules = (function () {
   function reachByPace(st, m) {
     const out = new Map();
     if (!canMove(st, m)) return out;
-    // dragging a body: crawl only
-    const paces = m.dragging ? ["crawl"] : PACE_ORDER;
+    // dragging a body, or swimming: crawl only
+    const paces = m.dragging || swimming(m) ? ["crawl"] : PACE_ORDER;
     paces.forEach(pace => {
       const reach = withPace(m, pace, () => reachable(st, m));
       reach.forEach((node, k) => {
@@ -626,7 +735,12 @@ var Rules = (function () {
     const p = centre(m.c, m.r);
     // who was already alerted before this step
     const before = new Set(living(st).filter(g => g.state === "alerted").map(g => g.id));
-    if (pace.noise > 0) noise(st, p.x, p.y, pace.noise, m.pace === "run" ? "running feet" : "a footstep");
+    if (pace.noise > 0) noise(st, p.x, p.y, pace.noise, m.pace === "run" ? "running feet" : (swimming(m) ? "a splash" : "a footstep"));
+    // a door creaks as he opens it (Steve, v32)
+    if (isDoor(m.c, m.r)) {
+      event(st, { type: "door", c: m.c, r: m.r });
+      noise(st, p.x, p.y, D.DOOR_NOISE, "a door creak");
+    }
     living(st).forEach(g => {
       if (st.alarm || g.state === "alerted") return;
       if (spots(st, g, m)) alert(st, g, m.c, m.r, m.name);
@@ -676,7 +790,7 @@ var Rules = (function () {
       const seen = afterStep(st, m) && !st.alarm;
       // a guard reacted on this square (anything more than his footsteps): two stages here, so on screen he walks
       // up to the square first, and only then does the guard react
-      const reacted = st.events.slice(eventsBefore).some(e => e.type !== "noise");
+      const reacted = st.events.slice(eventsBefore).some(e => e.type !== "noise" && e.type !== "door");
       if (reacted && before) {
         stages++;
         const stagePath = walked.slice(stageFrom);
@@ -735,7 +849,7 @@ var Rules = (function () {
       const quiet = behind && g.state !== "alerted" && !st.alarm;
       list.push({ id: g.id, name: g.name, quiet, pct: quiet ? knifeChance(m, true) : front, behind });
     });
-    if (st.dog.alive && cheb(st.dog, m) <= 1) list.push({ id: "dog", name: "the dog", quiet: false, pct: front, behind: false });
+    livingDogs(st).forEach(dg => { if (cheb(dg, m) <= 1) list.push({ id: dg.id, name: "the dog", quiet: false, pct: front, behind: false }); });
     return list;
   }
 
@@ -750,13 +864,13 @@ var Rules = (function () {
       if (d > w.range + 0.5 || !los(from, eye(g))) return;
       list.push({ id: g.id, name: g.name, pct: weaponChance(w, d), range: Math.round(d) });
     });
-    if (st.dog.alive) {
-      const p = centre(st.dog.c, st.dog.r);
+    livingDogs(st).forEach(dg => {
+      const p = centre(dg.c, dg.r);
       const d = dist(from, p);
-      if (d <= w.range + 0.5 && los(from, p)) list.push({ id: "dog", name: "the dog", pct: weaponChance(w, d), range: Math.round(d) });
-    }
+      if (d <= w.range + 0.5 && los(from, p)) list.push({ id: dg.id, name: "the dog", pct: weaponChance(w, d), range: Math.round(d) });
+    });
     // the lamp: shoot it out and the yard goes dark
-    if (st.lampOn) {
+    if (st.lampOn && D.lamp) {
       const lp = { x: D.lamp.x, y: D.lamp.y };
       const d = dist(from, lp);
       if (d <= w.range + 0.5 && los(from, lp)) list.push({ id: "lamp", name: "the lamp", pct: weaponChance(w, d), range: Math.round(d), lamp: true });
@@ -767,19 +881,27 @@ var Rules = (function () {
   // Everything the man can do now, for the page's buttons
   function actions(st, id) {
     const m = man(st, id);
-    const none = { knife: [], shoot: [], papers: false, charge: false, drag: null, drop: false, can: false, stone: false, overwatch: false, freeze: false, binoculars: false };
+    const none = { knife: [], shoot: [], papers: false, charge: false, drag: null, drop: false, can: false, stone: false, overwatch: false, freeze: false, binoculars: false, uniform: null };
     if (!m || !m.alive || st.over || st.phase !== "commandos") return none;
     const act = canAct(st, m);
-    const atDoor = m.c === D.hqDoor[0] && m.r === D.hqDoor[1];
+    // in the river he can't fight, throw or pick anything up; the sapper can still set a charge on a pier
+    const wet = swimming(m);
+    const dry = act && !wet;
+    const atDoor = !!D.hqDoor && m.c === D.hqDoor[0] && m.r === D.hqDoor[1];
     const onPapers = st.papers.where === "ground" && st.papers.c === m.c && st.papers.r === m.r;
-    const byDish = D.dish.some(([c, r]) => Math.max(Math.abs(c - m.c), Math.abs(r - m.r)) <= 1);
-    const body = st.bodies.find(b => cheb(b, m) <= 1 && !st.squad.some(o => o.dragging === b.id));
+    // the first target beside him without a charge on it yet
+    const target = chargeTargetBy(st, m);
+    const body = wet ? null : st.bodies.find(b => cheb(b, m) <= 1 && !st.squad.some(o => o.dragging === b.id));
+    // a guard's body beside him whose uniform nobody has taken yet (Steve, v32)
+    const uniform = dry && !m.disguised && !m.dragging ? st.bodies.find(b => b.kind === "guard" && !b.stripped && cheb(b, m) <= 1) : null;
     return {
       can: act,
-      knife: act ? knifeTargets(st, m) : [],
-      shoot: act ? shootTargets(st, m) : [],
-      papers: act && ((atDoor && st.papers.where === "safe") || onPapers),
-      charge: act && m.charge && byDish && !st.charge,
+      knife: dry ? knifeTargets(st, m) : [],
+      shoot: dry ? shootTargets(st, m) : [],
+      papers: dry && ((atDoor && st.papers.where === "safe") || onPapers),
+      charge: act && m.charge && !!target,
+      chargeTarget: act && m.charge && target ? target.id : null,
+      uniform: uniform ? uniform.id : null,
       // take hold of a body: free before he moves; once he has moved it takes his action instead,
       // and gives him a second move, crawling with it (Steve, v22)
       // once a turn: after a drag he leaves the body and can take hold again next turn (Steve, v28)
@@ -788,11 +910,42 @@ var Rules = (function () {
       // a body beside him but he can't take hold this turn (dragged already, or moved and acted): the menu says next turn
       dragLater: !m.dragging && body && (m.draggedThisTurn || (m.moved && !act)) ? body.id : null,
       drop: !!m.dragging,
-      stone: act,
-      overwatch: act && !!m.weapon,
+      stone: dry,
+      overwatch: dry && !!m.weapon,
       freeze: act && !m.moved && !m.dragging,
-      binoculars: act && m.binoculars
+      binoculars: dry && m.binoculars
     };
+  }
+
+  // The first target beside the man (one square all round it) that has no charge on it yet, or null
+  function chargeTargetBy(st, m) {
+    return D.targets.find(t => !st.charges[t.id] && t.cells.some(([c, r]) => Math.max(Math.abs(c - m.c), Math.abs(r - m.r)) <= 1)) || null;
+  }
+
+  // Have all the targets got a charge on them?
+  const allCharged = st => D.targets.every(t => st.charges[t.id]);
+
+  // He did something no German soldier would: the uniform fools nobody any more (Steve, v32)
+  function unmask(st, m) {
+    if (!m.disguised) return;
+    m.disguised = false;
+    say(st, m.name + "'s disguise is no use now.", "warn");
+  }
+
+  // Put on a dead guard's uniform: his action; guards further than 2 squares off take him for one of their own
+  // while he walks, until he attacks, drags a body, sets a charge or takes the papers
+  function putOnUniform(st, id) {
+    const m = man(st, id);
+    const a = actions(st, id);
+    if (!a.uniform) return false;
+    const body = st.bodies.find(b => b.id === a.uniform);
+    st.tick++;
+    m.acted = true;
+    m.disguised = true;
+    body.stripped = true;
+    say(st, m.name + " puts on the dead guard's greatcoat and helmet. Walking, he passes for one of them further than " + D.DISGUISE_CLOSE + " squares off.", "good");
+    event(st, { type: "uniform", c: m.c, r: m.r });
+    return true;
   }
 
   function killGuard(st, g) {
@@ -801,15 +954,16 @@ var Rules = (function () {
     if (!g.tower) st.bodies.push({ id: "b" + g.id, c: g.c, r: g.r, kind: "guard", path: [], moveSeq: 0 });
   }
 
-  function killDog(st) {
-    st.dog.alive = false;
+  function killDog(st, dg) {
+    dg.alive = false;
     st.kills++;
-    st.bodies.push({ id: "bdog", c: st.dog.c, r: st.dog.r, kind: "dog", path: [], moveSeq: 0 });
+    st.bodies.push({ id: "b" + dg.id, c: dg.c, r: dg.r, kind: "dog", path: [], moveSeq: 0 });
   }
 
   function killCommando(st, m, by) {
     m.alive = false;
     m.dragging = null;
+    m.disguised = false;
     st.bodies.push({ id: "b" + m.id, c: m.c, r: m.r, kind: "commando", path: [], moveSeq: 0 });
     if (st.papers.where === "carried" && st.papers.carrier === m.id) {
       st.papers = { where: "ground", carrier: null, c: m.c, r: m.r };
@@ -826,7 +980,9 @@ var Rules = (function () {
     if (!t) return { ok: false };
     st.tick++;
     m.acted = true;
-    const victim = targetId === "dog" ? st.dog : guard(st, targetId);
+    unmask(st, m);
+    const dg = dogOf(st, targetId);
+    const victim = dg || guard(st, targetId);
     m.face = angleTo(centre(m.c, m.r), centre(victim.c, victim.r));
     const die = rollPct(st);
     if (t.quiet && die <= t.pct) {
@@ -838,7 +994,7 @@ var Rules = (function () {
       return { ok: true, killed: true, roll: die };
     }
     if (die <= t.pct) {
-      if (targetId === "dog") killDog(st); else killGuard(st, victim);
+      if (dg) killDog(st, dg); else killGuard(st, victim);
       say(st, m.name + " rolls " + pctText(die, t.pct) + " and knifes " + t.name + ". A short scuffle.", "good");
       event(st, { type: "knife", c: victim.c, r: victim.r, fc: m.c, fr: m.r, silent: false, roll: die, pct: t.pct });
       checkpoint(st);
@@ -851,7 +1007,7 @@ var Rules = (function () {
     say(st, m.name + " rolls " + pctText(die, t.pct) + ". " + t.name + " fights him off!", "bad");
     event(st, { type: "miss", c: victim.c, r: victim.r, fc: m.c, fr: m.r, knife: true, roll: die, pct: t.pct });
     checkpoint(st);
-    if (targetId === "dog") bark(st, m); else alert(st, victim, m.c, m.r, m.name);
+    if (dg) bark(st, m, dg); else alert(st, victim, m.c, m.r, m.name);
     return { ok: true, killed: false, roll: die };
   }
 
@@ -863,16 +1019,18 @@ var Rules = (function () {
     const w = D.weapons[m.weapon];
     st.tick++;
     m.acted = true;
+    unmask(st, m);
     if (targetId === "lamp") return shootLamp(st, m, w, t);
-    const victim = targetId === "dog" ? st.dog : guard(st, targetId);
-    const vp = targetId === "dog" ? centre(victim.c, victim.r) : eye(victim);
+    const dg = dogOf(st, targetId);
+    const victim = dg || guard(st, targetId);
+    const vp = dg ? centre(victim.c, victim.r) : eye(victim);
     m.face = angleTo(centre(m.c, m.r), vp);
     const die = rollPct(st);
     const p = centre(m.c, m.r);
     event(st, { type: "shot", weapon: m.weapon, c: m.c, r: m.r, tc: Math.floor(vp.x), tr: Math.floor(vp.y) });
     checkpoint(st);
     if (die <= t.pct) {
-      if (targetId === "dog") killDog(st); else killGuard(st, victim);
+      if (dg) killDog(st, dg); else killGuard(st, victim);
       say(st, m.name + " fires the " + w.name + ": " + pctText(die, t.pct) + ", " + t.name + " drops.", "good");
       event(st, { type: "kill", c: Math.floor(vp.x), r: Math.floor(vp.y), roll: die, pct: t.pct });
       noise(st, p.x, p.y, w.noise, "a muffled shot");
@@ -882,7 +1040,7 @@ var Rules = (function () {
     }
     say(st, m.name + " fires the " + w.name + ": " + pctText(die, t.pct) + ". Missed!", "bad");
     event(st, { type: "miss", c: Math.floor(vp.x), r: Math.floor(vp.y), roll: die, pct: t.pct });
-    if (targetId === "dog") bark(st, m); else alert(st, victim, m.c, m.r, m.name + " shooting at him");
+    if (dg) bark(st, m, dg); else alert(st, victim, m.c, m.r, m.name + " shooting at him");
     noise(st, p.x, p.y, w.noise, "a muffled shot");
     return { ok: true, killed: false, roll: die };
   }
@@ -1022,10 +1180,11 @@ var Rules = (function () {
     if (!actions(st, id).papers) return false;
     st.tick++;
     m.acted = true;
+    unmask(st, m);
     const fromSafe = st.papers.where === "safe";
     st.papers = { where: "carried", carrier: m.id, c: null, r: null };
     if (fromSafe) {
-      say(st, m.name + " opens the safe and takes the radar papers.", "good");
+      say(st, m.name + " opens the safe and takes " + D.papersName + ".", "good");
       const p = centre(m.c, m.r);
       noise(st, p.x, p.y, D.PAPERS_NOISE, "the safe door");
     } else {
@@ -1038,10 +1197,13 @@ var Rules = (function () {
   function setCharge(st, id) {
     const m = man(st, id);
     if (!actions(st, id).charge) return false;
+    const target = chargeTargetBy(st, m);
     st.tick++;
     m.acted = true;
-    st.charge = true;
-    say(st, m.name + " sets the charge on the dish. It goes off when you're clear.", "good");
+    unmask(st, m);
+    st.charges[target.id] = true;
+    const more = D.targets.filter(t => !st.charges[t.id]).length;
+    say(st, m.name + " sets a charge on " + target.name + "." + (more ? " " + more + " still to do." : " It all goes off when you're clear."), "good");
     event(st, { type: "charge", c: m.c, r: m.r });
     return true;
   }
@@ -1052,6 +1214,7 @@ var Rules = (function () {
     if (!a.drag) return false;
     m.dragging = a.drag;
     m.pace = "crawl";
+    unmask(st, m);
     // after moving: it's his action, and he gets a second move, a crawl with the body (Steve, v22)
     if (a.dragForAction) {
       m.acted = true;
@@ -1090,8 +1253,8 @@ var Rules = (function () {
         for (let dy = -1; dy <= 1 && !found; dy++) {
           if (!dx && !dy) continue;
           const nc = c + dx, nr = r + dy;
-          if (seen.has(key(nc, nr)) || blocksMove(nc, nr) || occupied(st, nc, nr, g)) continue;
-          if (dx && dy && blocksMove(c + dx, r) && blocksMove(c, r + dy)) continue;
+          if (seen.has(key(nc, nr)) || blocksGuard(nc, nr) || occupied(st, nc, nr, g)) continue;
+          if (dx && dy && blocksGuard(c + dx, r) && blocksGuard(c, r + dy)) continue;
           seen.set(key(nc, nr), seen.get(key(c, r)) + 1);
           if (goal(nc, nr)) found = [nc, nr];
           queue.push([nc, nr]);
@@ -1119,10 +1282,12 @@ var Rules = (function () {
       g.r = r;
       g.path.push([c, r]);
       n++;
-      if (g.dog && st.dog.alive) {
-        st.dog.c = pc;
-        st.dog.r = pr;
-        st.dog.path.push([pc, pr]);
+      // his dog trots behind him
+      const dg = g.dog ? st.dogs.find(d => d.handler === g.id && d.alive) : null;
+      if (dg) {
+        dg.c = pc;
+        dg.r = pr;
+        dg.path.push([pc, pr]);
       }
       overwatchCheck(st, g, before);
       if (g.state === "dead") break;
@@ -1194,7 +1359,8 @@ var Rules = (function () {
     const pct = rifleChance(dist(eye(g), centre(m.c, m.r)));
     const die = rollPct(st);
     const hit = die <= pct;
-    event(st, { type: "rifle", c: g.tower ? D.tower[0][0] : g.c, r: g.tower ? D.tower[0][1] : g.r, tc: m.c, tr: m.r, roll: die, pct, hit });
+    const from = g.tower && !g.boat ? D.tower[0] : [g.c, g.r];
+    event(st, { type: "rifle", c: from[0], r: from[1], tc: m.c, tr: m.r, roll: die, pct, hit });
     if (hit) {
       say(st, g.name + " fires at " + m.name + ": rolls " + pctText(die, pct) + ".", "bad");
       killCommando(st, m, g.name);
@@ -1271,7 +1437,11 @@ var Rules = (function () {
       fireAtSeen(st, g, seeAny(st, g));
       return;
     }
-    if (g.tower) return;
+    // the tower guard stays up his tower; the patrol boat chugs along its stretch of river
+    if (g.tower) {
+      if (g.boat) patrol(st, g);
+      return;
+    }
 
     // someone right beside him: he feels it
     const near = st.squad.find(m => m.alive && cheb(g, m) <= 1 && (!m.frozen || frozenRoll(st, g, m)));
@@ -1283,12 +1453,19 @@ var Rules = (function () {
 
   function sweep(st) {
     const tg = towerGuard(st);
-    if (!tg || tg.state === "dead") return;
+    if (!tg || tg.state === "dead" || !D.searchlight) return;
     const L = D.searchlight;
+    const from = lightAt(st);
     if (st.alarm) {
       // the light swings to the nearest place someone was last seen or heard
-      const near = Object.values(st.leads).sort((a, b) => dist(L, centre(a.c, a.r)) - dist(L, centre(b.c, b.r)))[0];
-      if (near) { st.beam = angleTo(L, centre(near.c, near.r)); seeAny(st, tg); return; }
+      const near = Object.values(st.leads).sort((a, b) => dist(from, centre(a.c, a.r)) - dist(from, centre(b.c, b.r)))[0];
+      if (near) { st.beam = angleTo(from, centre(near.c, near.r)); seeAny(st, tg); return; }
+    }
+    // the boat's light turns all the way round, a step at a time (level 2)
+    if (L.spin) {
+      st.beam = (st.beam + L.step) % 360;
+      lookAround(st, tg);
+      return;
     }
     let b = st.beam + L.step * st.beamDir;
     if (b >= L.to) { b = L.to; st.beamDir = -1; }
@@ -1298,12 +1475,13 @@ var Rules = (function () {
   }
 
   function reinforce(st) {
+    if (!D.barracksDoor) return;
     let n = 0;
     const [dc, dr] = D.barracksDoor;
     const spots = [[dc, dr], [dc - 1, dr], [dc + 1, dr], [dc, dr + 1], [dc - 1, dr + 1], [dc + 1, dr + 1]];
     for (const [c, r] of spots) {
       if (n >= D.REINFORCE_EACH || st.reinforced >= D.REINFORCE_MAX) break;
-      if (blocksMove(c, r) || occupied(st, c, r, null)) continue;
+      if (blocksGuard(c, r) || occupied(st, c, r, null)) continue;
       st.reinforced++;
       n++;
       st.guards.push({
@@ -1354,7 +1532,7 @@ var Rules = (function () {
   // =====================================================================
   // Saving (Steve, v31): the page keeps one save at a time
   // =====================================================================
-  const SAVE_FORMAT = 1;
+  const SAVE_FORMAT = 2;   // 2 (v32): the level, several dogs, charges on several targets
 
   // The squad's letters, so a save from before the men were renamed is turned away
   const squadIds = () => D.squad.map(m => m.id).join("");
@@ -1372,7 +1550,7 @@ var Rules = (function () {
     // the dice can't be written down; the events and steps have been shown; the forced rolls are only for tests
     const kept = Object.assign({}, st, { rand: null, events: [], steps: [], forceDice: [], forcePct: [] });
     // the format and the squad's letters, so a save from another version can be turned away
-    const save = { format: SAVE_FORMAT, squad: squadIds(), state: kept };
+    const save = { format: SAVE_FORMAT, squad: squadIds(), level: st.level, state: kept };
     return JSON.stringify(save);
   }
 
@@ -1385,6 +1563,8 @@ var Rules = (function () {
     // turn away anything that isn't a save of this version of the game
     if (!save || save.format !== SAVE_FORMAT || !save.state) return null;
     if (save.squad !== squadIds()) return null;
+    // a save of another level: the page loads that level first, then the save
+    if (save.level !== D.level) return null;
     // the game as it was, with new dice
     const st = save.state;
     st.rand = makeRng(seed === undefined ? Date.now() : seed);
@@ -1394,6 +1574,21 @@ var Rules = (function () {
     st.forceDice = [];
     st.forcePct = [];
     return st;
+  }
+
+  // Which level a save is of (1 to 3), or null if the text isn't a save of this version of the game
+  function savedLevel(text) {
+    let save = null;
+    try { save = JSON.parse(text); } catch (err) { return null; }
+    if (!save || save.format !== SAVE_FORMAT || save.squad !== squadIds()) return null;
+    return save.level || null;
+  }
+
+  // Which level and round a save is of, as { level, round }, or null if it isn't a save of this version
+  function saveInfo(text) {
+    const level = savedLevel(text);
+    if (!level) return null;
+    return { level, round: JSON.parse(text).state.round };
   }
 
   // Keep the game as it is now as a step for the page to show, if the page asked for steps (st.recordSteps).
@@ -1414,8 +1609,7 @@ var Rules = (function () {
     const keepSteps = !!(opts && opts.steps) || !!st.recordSteps;
     st.steps = [];
     st.phase = "guards";
-    st.dog.path = [];
-    let dogMoved = false;
+    st.dogs.forEach(dg => { dg.path = []; });
     // each guard in turn (men from the barracks join next turn)
     st.guards.slice().forEach(g => {
       if (g.state === "dead") return;
@@ -1424,11 +1618,9 @@ var Rules = (function () {
       const eventsBefore = st.events.length;
       guardAct(st, g);
       if (g.path.length) g.moveSeq = seq + 1;
-      // the dog trots along with his handler, in the handler's go
-      if (st.dog.path.length && !dogMoved) {
-        st.dog.moveSeq++;
-        dogMoved = true;
-      }
+      // his dog trots along with him, in his go
+      const dg = g.dog ? st.dogs.find(d => d.handler === g.id) : null;
+      if (dg && dg.path.length) dg.moveSeq++;
       // a guard who walked or set something off gets a go of his own on screen
       const didSomething = g.path.length > 0 || st.events.length > eventsBefore;
       if (keepSteps && didSomething) st.steps.push({ guard: g.id, events: st.events.length, snap: snapshot(st) });
@@ -1439,10 +1631,10 @@ var Rules = (function () {
     if (st.alarm) reinforce(st);
     checkEnd(st);
     if (st.over) return true;
-    // dawn: out by now, or it's over
+    // dawn (or the convoy): out by now, or it's over
     if (st.round >= D.DAWN_ROUND) {
-      st.over = { win: false, why: "Dawn breaks over the camp and the squad is caught inside. The raid has failed." };
-      say(st, "Dawn. Too late.", "bad");
+      st.over = { win: false, why: D.deadline.fail };
+      say(st, D.deadline.name + ". Too late.", "bad");
       return true;
     }
     st.round++;
@@ -1458,7 +1650,8 @@ var Rules = (function () {
     });
     say(st, "Round " + st.round + ": " + clock(st.round) + ".", "round");
     if (dawnLight(st) === 1) say(st, "The sky is starting to lighten. The guards can see further each round now.", "warn");
-    if (st.round === D.DAWN_ROUND) say(st, "Last round before dawn: get everyone out now.", "bad");
+    if (D.weather.duskRounds && st.round === D.weather.duskRounds + 1) say(st, "The last of the light has gone. The guards see less far now.", "good");
+    if (st.round === D.DAWN_ROUND) say(st, D.deadline.last, "bad");
     return true;
   }
 
@@ -1472,19 +1665,21 @@ var Rules = (function () {
       st.over = { win: false, why: "The whole squad is lost." };
       return;
     }
-    if (!st.charge && !alive.some(m => m.charge)) {
-      st.over = { win: false, why: "The sapper is dead, so nobody can blow the dish." };
+    if (!allCharged(st) && !alive.some(m => m.charge)) {
+      st.over = { win: false, why: "The sapper is dead, so nobody can set the charges." };
       return;
     }
+    // the papers: carried by a living man, on a level that has them
     const carrier = st.papers.where === "carried" ? man(st, st.papers.carrier) : null;
-    if (st.charge && carrier && carrier.alive && alive.every(m => isOutside(m.c, m.r))) {
+    const papersDone = st.papers.where === "none" || (carrier && carrier.alive);
+    if (allCharged(st) && papersDone && alive.every(m => isOutside(m.c, m.r))) {
       const lost = st.squad.length - alive.length;
       let rating = "Loud";
       if (!st.alarm && !lost) rating = "Ghosts";
       else if (!st.alarm) rating = "Quiet";
       st.over = {
         win: true, rating, rounds: st.round, lost, kills: st.kills, alarm: st.alarm,
-        why: "The dish goes up behind you as you slip into the woods with the papers."
+        why: D.winText
       };
       event(st, { type: "boom" });
     }
@@ -1505,7 +1700,8 @@ var Rules = (function () {
     reachByPace, paceFor, previewAt, moveAt,
     snapshot, throwStone, stoneCells, previewStone, overwatch, dawnLight, clock, freeze, freezeNeed, binoculars, forecast, chance, hearers, moveNeed,
     isDone, canSee, inBeam, inLamp, isLit, blocksSight, blocksMove, isOutside, eye, alertLevel,
-    angleTo, centre, canSave, saveGame, loadGame,
+    angleTo, centre, canSave, saveGame, loadGame, savedLevel, saveInfo,
+    useLevel, isWater, isDoor, blocksGuard, lightAt, sightRanges, putOnUniform, swimming, allCharged, levels: LV,
     _test: { alert, lookAround, bodiesCheck, noise, guard, man }
   };
 })();

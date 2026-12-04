@@ -1,48 +1,10 @@
-// Night Raid: the map and every number to tune.
+// Night Raid: every number to tune (each level's map is in js/levels.js).
 // The board is 24 x 16 squares; c is the column (0 on the left), r the row (0 at the top).
 var DATA = {
   COLS: 24,
   ROWS: 16,
 
-  // ---- The camp ----
-  huts: [
-    { x: 8, y: 2, w: 5, h: 4, name: "Kommandantur" },
-    { x: 15, y: 2, w: 6, h: 3, name: "Kaserne" },
-    { x: 15, y: 10, w: 4, h: 3, name: "Funkmess" }
-  ],
-  crates: [[9, 10], [10, 10], [10, 11], [5, 5], [6, 5], [12, 12]],
-  dish: [[19, 10], [20, 10], [19, 11], [20, 11]],
-  tower: [[19, 6], [20, 6], [19, 7], [20, 7]],
-  fence: { x0: 2, x1: 22, y0: 1, y1: 15 },
-  gap: [[2, 10], [2, 11]],          // where the sapper cut the wire before the game starts
-  outsideX: 1,                      // a man in column 0 or 1 is outside the wire
-  lamp: { x: 12.5, y: 8.5, r: 2.5 }, // a lamp post: squares this close are lit
-  bell: [13, 7],                    // the alarm bell (just to look at)
-  hqDoor: [10, 6],                  // stand here to take the papers from the safe
-  barracksDoor: [17, 5],            // where more men come out once the alarm is up
-  // worn dirt paths on the ground, in squares (just to look at)
-  paths: [
-    [[0.5, 10.5], [2.5, 10.8], [5, 9.5], [8, 8.2], [10.5, 6.8]],
-    [[7, 6.6], [14.5, 6.6], [17.5, 5.6]],
-    [[14.5, 6.6], [14.5, 13.6]],
-    [[6.5, 12], [6.5, 14.5], [18.5, 14.5]],
-    [[14.5, 9.5], [18.6, 9.3]]
-  ],
-
-  // The searchlight on the tower sweeps to and fro between two angles (degrees, 0 = east, 90 = south)
-  searchlight: { x: 20, y: 7, from: 148, to: 204, step: 14, start: 176, half: 7, range: 11 },
-
-  // ---- The guards ----
-  // route: the squares he walks to and fro along; turns: he stands still and turns between these
-  guards: [
-    { id: "1", name: "Sentry 1", c: 6, r: 12, face: 90, route: [[6, 12], [6, 14], [9, 14]] },
-    { id: "2", name: "Sentry 2", c: 14, r: 8, face: 90, route: [[14, 8], [14, 13]] },
-    { id: "3", name: "Sentry 3", c: 14, r: 6, face: 180, route: [[14, 6], [7, 6]] },
-    { id: "4", name: "Dog handler", c: 18, r: 14, face: 180, route: [[18, 14], [12, 14]], dog: true },
-    { id: "5", name: "Sentry 5", c: 16, r: 9, face: 180, turns: [180, 0] },
-    { id: "T", name: "Tower guard", c: 19, r: 6, face: 180, tower: true }
-  ],
-  dogStart: [19, 14],
+  // ---- The map, the guards, the job, the weather and the deadline: one set a level, in js/levels.js ----
 
   // ---- The squad ----
   squad: [
@@ -77,10 +39,7 @@ var DATA = {
   PAPERS_NOISE: 1,   // opening the safe
   SCUFFLE: 1,        // a knife kill from the front
 
-  // ---- Dawn (Steve, 2026-11-30) ----
-  DAWN_ROUND: 20,        // out by the end of this round, or the mission fails
-  DAWN_LIGHT_ROUNDS: 5,  // over the last this-many rounds the sky lightens: guards see anyone 1 square further each round
-  START_TIME: 160,       // 02:40, in minutes after midnight
+  // ---- Time (the start, the deadline and dawn are a level's, in js/levels.js) ----
   ROUND_MINUTES: 8,      // each round
 
   // ---- Spotted on the move (Steve, 2026-11-30): a guard who'd see a man as he moves rolls, once a move ----
@@ -100,6 +59,10 @@ var DATA = {
   STONE_RANGE: 6,    // squares a man can throw a stone
   STONE_NOISE: 3,    // how far its clatter carries: guards who hear it go to look
   LAMP_NOISE: 2,     // the lamp's glass breaking
+
+  // ---- Doors, swimming and disguise (Steve, v32) ----
+  DOOR_NOISE: 1,       // a door creaking as one of our men opens it
+  DISGUISE_CLOSE: 2,   // a man in a German uniform is only seen for what he is this close (while he walks)
 
   // ---- Fighting ----
   // Kills are a roll of 1-100 that works on the chance or less, and the chance falls with distance (Steve, v24:
